@@ -1,0 +1,2696 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#111113">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <title>OnZion Pads</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#111113',
+                        surface: '#1A1A1D',
+                        elevated: '#222226',
+                        zincborder: '#2A2A2E',
+                        alabaster: '#F2F2F0',
+                        stone: '#8E8E93',
+                        sand: '#C8B89D',
+                        sanddim: 'rgba(200, 184, 157, 0.14)'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Reset selection and tap highlight for live stage touch performance */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        input[type="text"], textarea {
+            user-select: text;
+        }
+
+        body {
+            background-color: #111113;
+            color: #F2F2F0;
+            overflow-x: hidden;
+        }
+
+        /* Minimal scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111113;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2A2A2E;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #44444A;
+        }
+
+        /* Boutique hardware range sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            cursor: pointer;
+            height: 26px;
+        }
+
+        input[type=range]:focus {
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 3px;
+            background: #2A2A2E;
+            border-radius: 999px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #F2F2F0;
+            border: 2px solid #111113;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+            -webkit-appearance: none;
+            margin-top: -6.5px;
+            transition: transform 0.14s ease, background-color 0.2s ease;
+        }
+
+        input[type=range]:hover::-webkit-slider-thumb,
+        input[type=range]:active::-webkit-slider-thumb {
+            transform: scale(1.16);
+            background: #C8B89D;
+        }
+
+        /* Pan slider center notch */
+        .pan-slider-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .pan-slider-wrap::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 2px;
+            height: 9px;
+            background-color: #8E8E93;
+            border-radius: 1px;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .pan-slider-wrap input[type=range] {
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Key pad tactile styling */
+        .pad-btn {
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .pad-btn:active {
+            transform: scale(0.96);
+        }
+
+        .pad-active {
+            background-color: #222226 !important;
+            border-color: #C8B89D !important;
+            box-shadow: 0 10px 26px -8px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(200, 184, 157, 0.24);
+        }
+
+        .pad-active .led-bar {
+            background-color: #C8B89D;
+            box-shadow: 0 0 10px rgba(200, 184, 157, 0.75);
+        }
+
+        .pad-swell-fill {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 0%;
+            background: linear-gradient(to top, rgba(200, 184, 157, 0.14), rgba(200, 184, 157, 0.02));
+            pointer-events: none;
+            transition: height linear;
+        }
+
+        .slot-active {
+            background-color: #222226 !important;
+            border-color: #C8B89D !important;
+        }
+
+        .chip-active {
+            background-color: #C8B89D !important;
+            color: #111113 !important;
+            border-color: #C8B89D !important;
+            font-weight: 600;
+        }
+
+        #toastBanner {
+            transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-sand selection:text-obsidian">
+
+    <!-- Toast Notification -->
+    <div id="toastBanner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-4 pointer-events-none">
+        <div class="bg-elevated border border-sand/60 text-alabaster px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-medium">
+            <span class="w-2 h-2 rounded-full bg-sand"></span>
+            <span id="toastText">Listo</span>
+        </div>
+    </div>
+
+    <!-- Top Header -->
+    <header class="w-full border-b border-zincborder bg-obsidian/95 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5 shrink-0">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-surface border border-zincborder flex items-center justify-center">
+                    <svg class="w-4 h-4 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 12h3l2.5-6 4 12 3.5-8 2.5 2H22"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-semibold text-sm sm:text-base tracking-tight text-alabaster">OnZion <span class="font-normal text-stone">Pads</span></h1>
+                        <span id="wakeLockDot" class="w-1.5 h-1.5 rounded-full bg-zincborder" title="Pantalla activa"></span>
+                    </div>
+                    <p id="headerSubtitle" class="text-[10px] font-mono text-stone hidden sm:block">Listo · 440 Hz</p>
+                </div>
+            </div>
+
+            <!-- Mode Switcher: Live / Engine -->
+            <div class="flex items-center bg-surface border border-zincborder rounded-xl p-1">
+                <button id="modeLiveBtn" type="button" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold bg-elevated text-sand border border-sand/40 transition">
+                    Live
+                </button>
+                <button id="modeEngineBtn" type="button" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-medium text-stone hover:text-alabaster border border-transparent transition">
+                    Engine
+                </button>
+            </div>
+
+            <!-- Header Utilities -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <button id="toggleAccidentals" type="button" class="h-9 px-2.5 sm:px-3 rounded-lg bg-surface hover:bg-elevated border border-zincborder text-xs font-mono text-stone hover:text-alabaster transition" title="Sostenidos / Bemoles">
+                    <span id="accidentalLabel">♯ / ♭</span>
+                </button>
+
+                <button id="openLibraryBtn" type="button" class="h-9 px-3 rounded-lg bg-surface hover:bg-elevated border border-zincborder hover:border-sand/50 text-xs font-medium text-alabaster transition flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
+                    </svg>
+                    <span>Banco</span>
+                </button>
+
+                <button id="openAppGitBtn" type="button" class="h-9 px-2.5 sm:px-3 rounded-lg bg-surface hover:bg-elevated border border-zincborder text-xs font-mono text-stone hover:text-sand transition">
+                    App / Git
+                </button>
+
+                <div id="midiStatusBadge" class="hidden md:flex h-9 px-2.5 rounded-lg bg-surface border border-zincborder items-center gap-1.5 text-[11px] font-mono text-stone" title="MIDI">
+                    <span id="midiLed" class="w-1.5 h-1.5 rounded-full bg-zincborder"></span>
+                    <span>MIDI</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
+
+        <!-- TOP ROW: Active Key Monitor + 4 Quick Slots -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+            <!-- Active Key Monitor -->
+            <div class="lg:col-span-5 bg-surface border border-zincborder rounded-2xl p-4 flex items-center justify-between relative overflow-hidden min-h-[92px]">
+                <canvas id="visualizerCanvas" class="absolute inset-0 w-full h-full pointer-events-none opacity-60"></canvas>
+
+                <div class="relative z-10 flex items-center gap-3.5">
+                    <div id="activeKeyBadge" class="w-14 h-14 rounded-xl bg-obsidian border border-zincborder flex flex-col items-center justify-center transition-all duration-300 shrink-0">
+                        <span id="currentNoteDisplay" class="text-xl font-semibold text-stone tracking-tight">--</span>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span id="statusDot" class="w-1.5 h-1.5 rounded-full bg-stone"></span>
+                            <span id="statusText" class="text-[10px] font-mono uppercase tracking-widest text-stone">Listo</span>
+                        </div>
+                        <p id="activePatchName" class="text-sm font-semibold text-alabaster truncate mt-0.5">Velo Cálido</p>
+                        <p id="activePatchMeta" class="text-[11px] font-mono text-stone truncate">Fundamento · Touch On/Off</p>
+                    </div>
+                </div>
+
+                <div class="relative z-10 flex flex-col items-end gap-1.5 shrink-0">
+                    <span id="currentFreqDisplay" class="text-xs font-mono text-stone">--- Hz</span>
+                    <button id="panicFadeBtn" type="button" class="px-2.5 py-1 rounded-lg bg-obsidian/90 hover:bg-elevated border border-zincborder text-[10px] font-mono uppercase tracking-wider text-stone hover:text-sand transition">
+                        Apagar
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 Quick Slots -->
+            <div class="lg:col-span-7 bg-surface border border-zincborder rounded-2xl p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-[11px] font-mono uppercase tracking-widest text-stone">Ranuras</span>
+                    <button id="quickLibShortcut" type="button" class="text-[11px] font-mono text-sand hover:underline">
+                        + Banco
+                    </button>
+                </div>
+
+                <div id="quickSlotsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
+        </section>
+
+        <!-- 12 MUSICAL KEY PADS -->
+        <section class="bg-surface border border-zincborder rounded-2xl p-3.5 sm:p-5">
+            <div class="flex items-center justify-between mb-3 px-0.5">
+                <span class="text-[11px] font-mono uppercase tracking-widest text-stone">Tonos</span>
+                <span class="text-[11px] font-mono text-stone/70 hidden sm:inline">Teclas: 1–0, -, = · Espacio: Apagar</span>
+            </div>
+            <div id="padsGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-3"></div>
+        </section>
+
+        <!-- LIVE CONTROLS: Macro Dynamics / Crossfade / Master + Pulso & Split Routing -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+            <!-- Faders -->
+            <div class="lg:col-span-6 bg-surface border border-zincborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-mono uppercase tracking-widest text-stone">Mezcla</span>
+                    <span class="text-[11px] font-mono text-sand">Expresión</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="bg-obsidian/70 border border-zincborder/90 rounded-xl p-3 flex flex-col justify-between">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="expressionSlider" class="text-xs font-medium text-alabaster">Dinámica</label>
+                            <span id="expressionVal" class="text-xs font-mono text-sand">45%</span>
+                        </div>
+                        <input type="range" id="expressionSlider" min="0" max="100" step="1" value="45">
+                    </div>
+
+                    <div class="bg-obsidian/70 border border-zincborder/90 rounded-xl p-3 flex flex-col justify-between">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="crossfadeSlider" class="text-xs font-medium text-stone">Transición</label>
+                            <span id="crossfadeVal" class="text-xs font-mono text-alabaster">2.5s</span>
+                        </div>
+                        <input type="range" id="crossfadeSlider" min="0.5" max="6.0" step="0.1" value="2.5">
+                    </div>
+
+                    <div class="bg-obsidian/70 border border-zincborder/90 rounded-xl p-3 flex flex-col justify-between">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="masterSlider" class="text-xs font-medium text-sand">Nivel</label>
+                            <span id="masterVal" class="text-xs font-mono text-sand">82%</span>
+                        </div>
+                        <input type="range" id="masterSlider" min="0" max="100" step="1" value="82">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pulso & Split Monitor Routing -->
+            <div class="lg:col-span-6 bg-surface border border-zincborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-mono uppercase tracking-widest text-stone">Pulso</span>
+                        <span id="beatLed" class="w-2.5 h-2.5 rounded-full bg-zincborder transition-all duration-75"></span>
+                    </div>
+
+                    <select id="routingSelect" class="bg-obsidian border border-zincborder hover:border-sand/50 rounded-lg px-2.5 py-1 text-[11px] font-mono text-alabaster focus:outline-none">
+                        <option value="stereo">Salida: Estéreo</option>
+                        <option value="split_r_l">Split: Pads Der · Clic Izq</option>
+                        <option value="split_l_r">Split: Pads Izq · Clic Der</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                    <div class="sm:col-span-7 bg-obsidian/70 border border-zincborder/90 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <button id="metroToggleBtn" type="button" class="h-10 px-3 rounded-lg bg-surface hover:bg-elevated border border-zincborder text-xs font-semibold text-alabaster transition flex items-center gap-1.5">
+                                <span id="metroPlayIcon">▶</span>
+                                <span id="metroPlayLabel">Clic</span>
+                            </button>
+                            <button id="tapTempoBtn" type="button" class="h-10 px-3 rounded-lg bg-elevated hover:bg-sand hover:text-obsidian active:scale-95 border border-sand/40 text-xs font-mono font-semibold text-sand transition">
+                                TAP
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                            <button id="bpmMinusBtn" type="button" class="w-7 h-8 rounded-md bg-surface hover:bg-elevated border border-zincborder text-xs font-mono text-stone hover:text-alabaster">-</button>
+                            <div class="text-center min-w-[44px]">
+                                <span id="bpmDisplay" class="text-sm font-mono font-semibold text-alabaster">72</span>
+                                <span class="block text-[9px] font-mono text-stone -mt-1">BPM</span>
+                            </div>
+                            <button id="bpmPlusBtn" type="button" class="w-7 h-8 rounded-md bg-surface hover:bg-elevated border border-zincborder text-xs font-mono text-stone hover:text-alabaster">+</button>
+                        </div>
+
+                        <select id="subdivisionSelect" class="bg-surface border border-zincborder rounded-lg px-2 py-1.5 text-[11px] font-mono text-stone focus:outline-none">
+                            <option value="1">Negra</option>
+                            <option value="2">Corchea</option>
+                            <option value="1.5">Puntillo</option>
+                        </select>
+                    </div>
+
+                    <!-- Intuitive Visual Panning (No percentages) -->
+                    <div class="sm:col-span-5 bg-obsidian/70 border border-zincborder/90 rounded-xl p-2.5 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[10px] font-mono text-stone mb-1">
+                            <span>Izq</span>
+                            <span id="metroPanLabel" class="text-sand font-medium">Centro</span>
+                            <span>Der</span>
+                        </div>
+                        <div class="pan-slider-wrap">
+                            <input type="range" id="metroPanSlider" min="-1" max="1" step="0.05" value="0" title="Doble toque para centrar">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ENGINE MODE WORKSPACE                                                 -->
+        <!-- ===================================================================== -->
+        <section id="engineWorkspace" class="hidden flex-col gap-4 border-t border-zincborder pt-5 mt-1">
+
+            <!-- Engine Top Bar -->
+            <div class="bg-surface border border-sand/30 rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="text-xs font-mono uppercase tracking-widest text-sand">Engine</span>
+                    <span class="text-xs text-stone">Doble Capa · EQ · FX</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center bg-obsidian border border-zincborder rounded-xl p-1">
+                        <button type="button" data-tuning="440" class="tuning-btn px-2.5 py-1 rounded-lg text-[11px] font-mono bg-elevated text-sand border border-sand/40">440 Hz</button>
+                        <button type="button" data-tuning="432" class="tuning-btn px-2.5 py-1 rounded-lg text-[11px] font-mono text-stone hover:text-alabaster border border-transparent">432 Hz</button>
+                    </div>
+
+                    <button id="openSaveModalBtn" type="button" class="h-9 px-4 rounded-xl bg-sand text-obsidian hover:bg-alabaster font-semibold text-xs transition">
+                        Guardar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Capa A + Balance + Capa B -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+                <!-- Capa A -->
+                <div class="lg:col-span-5 bg-surface border border-zincborder rounded-2xl p-4 flex flex-col gap-3.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-mono uppercase tracking-widest text-sand">Capa A</span>
+                        <select id="layerAEngine" class="bg-obsidian border border-zincborder rounded-lg px-2.5 py-1.5 text-xs font-medium text-alabaster focus:outline-none">
+                            <option value="analog">Analog Warm</option>
+                            <option value="strings">String Ensemble</option>
+                            <option value="vocal">Vocal Air</option>
+                            <option value="glass">Glass Shimmer</option>
+                            <option value="subdrone">Sub Drone</option>
+                            <option value="tape">Tape Texture</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <span class="block text-[11px] font-mono text-stone mb-1.5">Voicing</span>
+                        <div class="grid grid-cols-6 gap-1.5" id="layerAVoicings">
+                            <button type="button" data-voice="root" class="voice-btn-a chip-active h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono">1ª</button>
+                            <button type="button" data-voice="sub" class="voice-btn-a h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono text-stone">-8va</button>
+                            <button type="button" data-voice="fifth" class="voice-btn-a h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono text-stone">5ª</button>
+                            <button type="button" data-voice="oct" class="voice-btn-a h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono text-stone">+8va</button>
+                            <button type="button" data-voice="oct2" class="voice-btn-a h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono text-stone">+15ª</button>
+                            <button type="button" data-voice="ninth" class="voice-btn-a h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono text-stone">9ª</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5">
+                        <div class="flex justify-between text-[10px] font-mono text-stone mb-1">
+                            <span>Izq</span>
+                            <span id="panALabel" class="text-alabaster">Centro</span>
+                            <span>Der</span>
+                        </div>
+                        <div class="pan-slider-wrap">
+                            <input type="range" id="panASlider" min="-1" max="1" step="0.05" value="0">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Balance & Swell -->
+                <div class="lg:col-span-2 bg-surface border border-zincborder rounded-2xl p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <span class="block text-[10px] font-mono uppercase tracking-widest text-stone text-center mb-1">Balance</span>
+                        <div class="flex justify-between text-[10px] font-mono text-sand mb-1">
+                            <span>A</span>
+                            <span id="layerMixLabel">50 / 50</span>
+                            <span>B</span>
+                        </div>
+                        <input type="range" id="layerMixSlider" min="0" max="100" step="1" value="50">
+                    </div>
+
+                    <div class="border-t border-zincborder pt-2.5">
+                        <div class="flex justify-between text-[10px] font-mono text-stone mb-1">
+                            <span>Swell</span>
+                            <span id="attackVal" class="text-alabaster">1.8s</span>
+                        </div>
+                        <input type="range" id="attackSlider" min="0.3" max="5.0" step="0.1" value="1.8">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[10px] font-mono text-stone mb-1">
+                            <span>Cola</span>
+                            <span id="releaseVal" class="text-alabaster">3.2s</span>
+                        </div>
+                        <input type="range" id="releaseSlider" min="0.8" max="7.0" step="0.1" value="3.2">
+                    </div>
+                </div>
+
+                <!-- Capa B -->
+                <div class="lg:col-span-5 bg-surface border border-zincborder rounded-2xl p-4 flex flex-col gap-3.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-mono uppercase tracking-widest text-sand">Capa B</span>
+                        <select id="layerBEngine" class="bg-obsidian border border-zincborder rounded-lg px-2.5 py-1.5 text-xs font-medium text-alabaster focus:outline-none">
+                            <option value="glass">Glass Shimmer</option>
+                            <option value="strings">String Ensemble</option>
+                            <option value="vocal">Vocal Air</option>
+                            <option value="analog">Analog Warm</option>
+                            <option value="subdrone">Sub Drone</option>
+                            <option value="tape">Tape Texture</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <span class="block text-[11px] font-mono text-stone mb-1.5">Voicing</span>
+                        <div class="grid grid-cols-6 gap-1.5" id="layerBVoicings">
+                            <button type="button" data-voice="root" class="voice-btn-b h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono text-stone">1ª</button>
+                            <button type="button" data-voice="sub" class="voice-btn-b h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono text-stone">-8va</button>
+                            <button type="button" data-voice="fifth" class="voice-btn-b chip-active h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono">5ª</button>
+                            <button type="button" data-voice="oct" class="voice-btn-b chip-active h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono">+8va</button>
+                            <button type="button" data-voice="oct2" class="voice-btn-b h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono text-stone">+15ª</button>
+                            <button type="button" data-voice="ninth" class="voice-btn-b h-8 rounded-lg border border-zincborder bg-obsidian text-[11px] font-mono text-stone">9ª</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5">
+                        <div class="flex justify-between text-[10px] font-mono text-stone mb-1">
+                            <span>Izq</span>
+                            <span id="panBLabel" class="text-alabaster">Centro</span>
+                            <span>Der</span>
+                        </div>
+                        <div class="pan-slider-wrap">
+                            <input type="range" id="panBSlider" min="-1" max="1" step="0.05" value="0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter/Mod + 3-Band EQ + FX -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+                <!-- Filtro & Mod -->
+                <div class="bg-surface border border-zincborder rounded-2xl p-4 flex flex-col gap-3">
+                    <span class="text-[11px] font-mono uppercase tracking-widest text-stone">Filtro</span>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-stone">Base</span>
+                                <span id="cutoffVal" class="font-mono text-alabaster">45%</span>
+                            </div>
+                            <input type="range" id="cutoffSlider" min="0" max="100" step="1" value="45">
+                        </div>
+
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-stone">Corte</span>
+                                <span id="hpfVal" class="font-mono text-alabaster">65 Hz</span>
+                            </div>
+                            <input type="range" id="hpfSlider" min="30" max="250" step="5" value="65">
+                        </div>
+
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-stone">LFO</span>
+                                <span id="lfoVal" class="font-mono text-alabaster">40%</span>
+                            </div>
+                            <input type="range" id="lfoSlider" min="0" max="100" step="1" value="40">
+                        </div>
+
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-stone">Deriva</span>
+                                <span id="driftVal" class="font-mono text-alabaster">35%</span>
+                            </div>
+                            <input type="range" id="driftSlider" min="0" max="100" step="1" value="35">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- EQ 3 Bandas -->
+                <div class="bg-surface border border-zincborder rounded-2xl p-4 flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-mono uppercase tracking-widest text-stone">EQ</span>
+                        <button id="resetEqBtn" type="button" class="text-[10px] font-mono text-stone hover:text-sand">Plano</button>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2.5 h-full">
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5 flex flex-col justify-between">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-stone">Graves</span>
+                                <span id="eqLowVal" class="font-mono text-alabaster">0 dB</span>
+                            </div>
+                            <input type="range" id="eqLowSlider" min="-12" max="12" step="1" value="0">
+                            <span class="text-[9px] font-mono text-stone/60">120 Hz</span>
+                        </div>
+
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5 flex flex-col justify-between">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-stone">Medios</span>
+                                <span id="eqMidVal" class="font-mono text-alabaster">-2 dB</span>
+                            </div>
+                            <input type="range" id="eqMidSlider" min="-12" max="12" step="1" value="-2">
+                            <span class="text-[9px] font-mono text-stone/60">650 Hz</span>
+                        </div>
+
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5 flex flex-col justify-between">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-stone">Agudos</span>
+                                <span id="eqHighVal" class="font-mono text-alabaster">+1 dB</span>
+                            </div>
+                            <input type="range" id="eqHighSlider" min="-12" max="12" step="1" value="1">
+                            <span class="text-[9px] font-mono text-stone/60">4.5 kHz</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- FX -->
+                <div class="bg-surface border border-zincborder rounded-2xl p-4 flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-mono uppercase tracking-widest text-stone">FX</span>
+                        <span class="text-[10px] font-mono text-sand">BPM</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-stone">Chorus</span>
+                                <span id="chorusVal" class="font-mono text-alabaster">45%</span>
+                            </div>
+                            <input type="range" id="chorusSlider" min="0" max="100" step="1" value="45">
+                        </div>
+
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-stone">Eco</span>
+                                <span id="delayVal" class="font-mono text-alabaster">35%</span>
+                            </div>
+                            <input type="range" id="delaySlider" min="0" max="100" step="1" value="35">
+                        </div>
+
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-stone">Espacio</span>
+                                <span id="reverbVal" class="font-mono text-alabaster">72%</span>
+                            </div>
+                            <input type="range" id="reverbSlider" min="0" max="100" step="1" value="72">
+                        </div>
+
+                        <div class="bg-obsidian/60 border border-zincborder/80 rounded-xl p-2.5">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-stone">Shimmer</span>
+                                <span id="shimmerVal" class="font-mono text-alabaster">30%</span>
+                            </div>
+                            <input type="range" id="shimmerSlider" min="0" max="100" step="1" value="30">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MIDI Status Bar -->
+            <div class="bg-surface border border-zincborder rounded-2xl p-3.5 px-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2.5">
+                    <span id="midiDetailDot" class="w-2 h-2 rounded-full bg-zincborder"></span>
+                    <span id="midiDetailText" class="text-stone font-mono">MIDI: Sin dispositivo</span>
+                </div>
+                <div class="text-[11px] font-mono text-stone/80">
+                    Notas: C–B · PC 0–3: Ranuras · CC 1/11: Dinámica · CC 64: Apagar
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full py-4 px-6 text-center">
+        <p class="text-[11px] font-mono text-stone/60 tracking-wide">OnZion Pads</p>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: BANCO DE PADS (20+ PRESETS + MIS PADS)                      -->
+    <!-- ===================================================================== -->
+    <div id="libraryModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-surface border border-zincborder rounded-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+
+            <div class="p-4 sm:p-5 border-b border-zincborder flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-semibold text-alabaster">Banco</h3>
+                    <p class="text-xs text-stone">20 pads ambientales y worship</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="exportJsonBtn" type="button" class="h-8 px-3 rounded-lg bg-obsidian hover:bg-elevated border border-zincborder text-[11px] font-mono text-stone hover:text-alabaster transition">
+                        Exportar
+                    </button>
+                    <label class="h-8 px-3 rounded-lg bg-obsidian hover:bg-elevated border border-zincborder text-[11px] font-mono text-stone hover:text-alabaster transition flex items-center cursor-pointer">
+                        <span>Importar</span>
+                        <input type="file" id="importJsonInput" accept=".json" class="hidden">
+                    </label>
+                    <button id="closeLibraryBtn" type="button" class="w-8 h-8 rounded-lg bg-obsidian hover:bg-elevated border border-zincborder text-stone hover:text-alabaster flex items-center justify-center">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Categories -->
+            <div class="px-4 sm:px-5 py-3 border-b border-zincborder bg-obsidian/50 flex items-center gap-2 overflow-x-auto">
+                <button type="button" data-cat="Todos" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-elevated text-sand border border-sand/40 shrink-0">Todos</button>
+                <button type="button" data-cat="Fundamento" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-medium text-stone hover:text-alabaster border border-transparent shrink-0">Fundamento</button>
+                <button type="button" data-cat="Puente" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-medium text-stone hover:text-alabaster border border-transparent shrink-0">Puente</button>
+                <button type="button" data-cat="Ministración" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-medium text-stone hover:text-alabaster border border-transparent shrink-0">Ministración</button>
+                <button type="button" data-cat="Texturas" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-medium text-stone hover:text-alabaster border border-transparent shrink-0">Texturas</button>
+                <button type="button" data-cat="Mis Pads" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-medium text-stone hover:text-alabaster border border-transparent shrink-0">Mis Pads</button>
+            </div>
+
+            <div id="libraryList" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: GUARDAR PAD PERSONALIZADO                                    -->
+    <!-- ===================================================================== -->
+    <div id="savePadModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-surface border border-zincborder rounded-2xl w-full max-w-md p-5 flex flex-col gap-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold text-alabaster">Guardar Pad</h3>
+                <button id="closeSaveModalBtn" type="button" class="text-stone hover:text-alabaster">✕</button>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <div>
+                    <label class="block text-xs font-mono text-stone mb-1.5">Nombre</label>
+                    <input type="text" id="customPadNameInput" placeholder="Ej. Puente G" maxlength="28" class="w-full h-10 px-3 rounded-xl bg-obsidian border border-zincborder focus:border-sand text-sm text-alabaster focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-mono text-stone mb-1.5">Grupo</label>
+                    <select id="customPadCategorySelect" class="w-full h-10 px-3 rounded-xl bg-obsidian border border-zincborder focus:border-sand text-sm text-alabaster focus:outline-none">
+                        <option value="Mis Pads">Mis Pads</option>
+                        <option value="Fundamento">Fundamento</option>
+                        <option value="Puente">Puente</option>
+                        <option value="Ministración">Ministración</option>
+                        <option value="Texturas">Texturas</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-mono text-stone mb-1.5">Ranura</label>
+                    <select id="customPadSlotSelect" class="w-full h-10 px-3 rounded-xl bg-obsidian border border-zincborder focus:border-sand text-sm text-alabaster focus:outline-none">
+                        <option value="-1">Solo Banco</option>
+                        <option value="0">Ranura 01</option>
+                        <option value="1">Ranura 02</option>
+                        <option value="2">Ranura 03</option>
+                        <option value="3">Ranura 04</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <button id="cancelSaveBtn" type="button" class="h-9 px-4 rounded-xl bg-obsidian border border-zincborder text-xs font-medium text-stone hover:text-alabaster">Cancelar</button>
+                <button id="confirmSaveBtn" type="button" class="h-9 px-4 rounded-xl bg-sand text-obsidian font-semibold text-xs hover:bg-alabaster">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: APP PWA & GITHUB PAGES GUIDE                                 -->
+    <!-- ===================================================================== -->
+    <div id="appGitModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-surface border border-zincborder rounded-2xl w-full max-w-lg p-5 flex flex-col gap-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold text-alabaster">App & GitHub</h3>
+                <button id="closeAppGitBtn" type="button" class="text-stone hover:text-alabaster">✕</button>
+            </div>
+
+            <div class="space-y-3 text-xs text-stone leading-relaxed">
+                <div class="bg-obsidian/70 border border-zincborder rounded-xl p-3">
+                    <p class="font-mono text-sand uppercase text-[10px] mb-1">Instalar como App (PWA)</p>
+                    <p>Abre el enlace publicado en tu navegador y toca <span class="text-alabaster">Añadir a pantalla de inicio</span> o <span class="text-alabaster">Instalar app</span>. Funciona sin internet tras cargar.</p>
+                </div>
+
+                <div class="bg-obsidian/70 border border-zincborder rounded-xl p-3">
+                    <p class="font-mono text-sand uppercase text-[10px] mb-1">GitHub Pages</p>
+                    <p>Sube <span class="text-alabaster font-mono">index.html</span>, <span class="text-alabaster font-mono">manifest.json</span>, <span class="text-alabaster font-mono">sw.js</span> e <span class="text-alabaster font-mono">icon.svg</span> al repositorio y activa Pages en <span class="text-alabaster font-mono">Settings → Pages → main</span>.</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
+                <button id="downloadManifestBtn" type="button" class="h-9 px-3.5 rounded-xl bg-obsidian hover:bg-elevated border border-zincborder text-xs font-mono text-alabaster">
+                    Bajar manifest.json
+                </button>
+                <button id="copySwBtn" type="button" class="h-9 px-3.5 rounded-xl bg-sand text-obsidian font-semibold text-xs hover:bg-alabaster">
+                    Copiar sw.js
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 12 Chromatic Notes
+        const NOTES = [
+            { id: 'C',  sharp: 'C',  flat: 'C',  semitone: 0,  keyHint: '1' },
+            { id: 'C#', sharp: 'C#', flat: 'Db', semitone: 1,  keyHint: '2' },
+            { id: 'D',  sharp: 'D',  flat: 'D',  semitone: 2,  keyHint: '3' },
+            { id: 'D#', sharp: 'D#', flat: 'Eb', semitone: 3,  keyHint: '4' },
+            { id: 'E',  sharp: 'E',  flat: 'E',  semitone: 4,  keyHint: '5' },
+            { id: 'F',  sharp: 'F',  flat: 'F',  semitone: 5,  keyHint: '6' },
+            { id: 'F#', sharp: 'F#', flat: 'Gb', semitone: 6,  keyHint: '7' },
+            { id: 'G',  sharp: 'G',  flat: 'G',  semitone: 7,  keyHint: '8' },
+            { id: 'G#', sharp: 'G#', flat: 'Ab', semitone: 8,  keyHint: '9' },
+            { id: 'A',  sharp: 'A',  flat: 'A',  semitone: 9,  keyHint: '0' },
+            { id: 'A#', sharp: 'A#', flat: 'Bb', semitone: 10, keyHint: '-' },
+            { id: 'B',  sharp: 'B',  flat: 'B',  semitone: 11, keyHint: '=' }
+        ];
+
+        // 20 Curated Modern Christian Worship & Ambient Pads (Zero Organ Timbres)
+        const FACTORY_PRESETS = [
+            // --- FUNDAMENTO (5) ---
+            {
+                id: 'velo-calido', name: 'Velo Cálido', category: 'Fundamento',
+                desc: 'Colchón analógico cálido con quinta abierta para guitarra.',
+                layerA: { engine: 'analog', voices: ['root', 'sub', 'fifth'], pan: -0.15 },
+                layerB: { engine: 'vocal', voices: ['root', 'oct'], pan: 0.15 },
+                layerMix: 38, cutoff: 42, hpf: 60, lfo: 35, drift: 35,
+                attack: 1.8, release: 3.2,
+                eq: { low: 1, mid: -2, high: 0 },
+                fx: { chorus: 45, delay: 30, reverb: 68, shimmer: 20 }
+            },
+            {
+                id: 'sosten-juno', name: 'Sostén Juno', category: 'Fundamento',
+                desc: 'Chorus estéreo envolvente y medios limpios.',
+                layerA: { engine: 'analog', voices: ['root', 'fifth'], pan: -0.25 },
+                layerB: { engine: 'analog', voices: ['root', 'oct'], pan: 0.25 },
+                layerMix: 50, cutoff: 48, hpf: 75, lfo: 42, drift: 45,
+                attack: 1.5, release: 2.8,
+                eq: { low: 0, mid: -3, high: 1 },
+                fx: { chorus: 75, delay: 35, reverb: 65, shimmer: 15 }
+            },
+            {
+                id: 'ancla-grave', name: 'Ancla Grave', category: 'Fundamento',
+                desc: 'Base sólida y profunda sin invadir el registro medio.',
+                layerA: { engine: 'subdrone', voices: ['root', 'sub'], pan: 0 },
+                layerB: { engine: 'strings', voices: ['root', 'fifth'], pan: 0 },
+                layerMix: 45, cutoff: 38, hpf: 50, lfo: 30, drift: 25,
+                attack: 1.9, release: 3.4,
+                eq: { low: 2, mid: -3, high: -1 },
+                fx: { chorus: 42, delay: 28, reverb: 70, shimmer: 15 }
+            },
+            {
+                id: 'colchon-altar', name: 'Colchón Altar', category: 'Fundamento',
+                desc: 'Sostenido sereno ideal para transiciones y versos.',
+                layerA: { engine: 'vocal', voices: ['root', 'sub'], pan: -0.1 },
+                layerB: { engine: 'analog', voices: ['root', 'fifth'], pan: 0.1 },
+                layerMix: 44, cutoff: 40, hpf: 65, lfo: 32, drift: 32,
+                attack: 2.1, release: 3.6,
+                eq: { low: 1, mid: -2, high: 0 },
+                fx: { chorus: 48, delay: 32, reverb: 74, shimmer: 22 }
+            },
+            {
+                id: 'brisa-madera', name: 'Brisa Suave', category: 'Fundamento',
+                desc: 'Acompañamiento ligero para guitarra acústica o voz.',
+                layerA: { engine: 'tape', voices: ['root', 'fifth'], pan: 0 },
+                layerB: { engine: 'vocal', voices: ['root', 'oct'], pan: 0 },
+                layerMix: 40, cutoff: 35, hpf: 75, lfo: 28, drift: 30,
+                attack: 2.0, release: 3.2,
+                eq: { low: 0, mid: -3, high: -1 },
+                fx: { chorus: 38, delay: 25, reverb: 70, shimmer: 16 }
+            },
+
+            // --- PUENTE (5) ---
+            {
+                id: 'cumbre-shimmer', name: 'Cumbre Shimmer', category: 'Puente',
+                desc: 'Armónicos cristalinos y cola amplia para clímax.',
+                layerA: { engine: 'analog', voices: ['root', 'fifth'], pan: -0.2 },
+                layerB: { engine: 'glass', voices: ['oct', 'oct2'], pan: 0.2 },
+                layerMix: 62, cutoff: 64, hpf: 85, lfo: 50, drift: 40,
+                attack: 2.2, release: 4.0,
+                eq: { low: -1, mid: -2, high: 4 },
+                fx: { chorus: 60, delay: 52, reverb: 88, shimmer: 78 }
+            },
+            {
+                id: 'cielo-abierto', name: 'Cielo Abierto', category: 'Puente',
+                desc: 'Novena abierta y brillo luminoso en registro alto.',
+                layerA: { engine: 'vocal', voices: ['root', 'fifth', 'ninth'], pan: -0.25 },
+                layerB: { engine: 'glass', voices: ['fifth', 'oct'], pan: 0.25 },
+                layerMix: 58, cutoff: 60, hpf: 80, lfo: 55, drift: 35,
+                attack: 2.5, release: 4.2,
+                eq: { low: 0, mid: -2, high: 3 },
+                fx: { chorus: 55, delay: 48, reverb: 85, shimmer: 65 }
+            },
+            {
+                id: 'cuerdas-luz', name: 'Cuerdas de Luz', category: 'Puente',
+                desc: 'Cuerdas amplias con vibrato suave para coros grandes.',
+                layerA: { engine: 'strings', voices: ['root', 'sub', 'fifth'], pan: -0.3 },
+                layerB: { engine: 'strings', voices: ['oct', 'ninth'], pan: 0.3 },
+                layerMix: 52, cutoff: 68, hpf: 65, lfo: 45, drift: 30,
+                attack: 1.4, release: 3.2,
+                eq: { low: 2, mid: -1, high: 3 },
+                fx: { chorus: 65, delay: 40, reverb: 78, shimmer: 42 }
+            },
+            {
+                id: 'eco-gloria', name: 'Eco de Gloria', category: 'Puente',
+                desc: 'Ecos ping-pong y espacio profundo para puentes.',
+                layerA: { engine: 'strings', voices: ['root', 'fifth'], pan: -0.2 },
+                layerB: { engine: 'glass', voices: ['oct', 'oct2'], pan: 0.2 },
+                layerMix: 55, cutoff: 62, hpf: 80, lfo: 46, drift: 35,
+                attack: 1.9, release: 3.8,
+                eq: { low: 0, mid: -2, high: 3 },
+                fx: { chorus: 58, delay: 58, reverb: 84, shimmer: 62 }
+            },
+            {
+                id: 'quinta-celestial', name: 'Quinta Alta', category: 'Puente',
+                desc: 'Amplitud limpia con octava y shimmer controlado.',
+                layerA: { engine: 'subdrone', voices: ['root', 'sub', 'fifth'], pan: 0 },
+                layerB: { engine: 'glass', voices: ['oct', 'oct2'], pan: 0 },
+                layerMix: 54, cutoff: 62, hpf: 50, lfo: 48, drift: 38,
+                attack: 1.7, release: 3.6,
+                eq: { low: 3, mid: -3, high: 4 },
+                fx: { chorus: 60, delay: 45, reverb: 82, shimmer: 70 }
+            },
+
+            // --- MINISTRACIÓN (5) ---
+            {
+                id: 'presencia-suave', name: 'Presencia Suave', category: 'Ministración',
+                desc: 'Swell lento y cálido para oración y ministración.',
+                layerA: { engine: 'vocal', voices: ['root', 'fifth'], pan: -0.15 },
+                layerB: { engine: 'tape', voices: ['root', 'oct'], pan: 0.15 },
+                layerMix: 40, cutoff: 32, hpf: 65, lfo: 30, drift: 45,
+                attack: 3.2, release: 5.0,
+                eq: { low: 0, mid: -2, high: -2 },
+                fx: { chorus: 50, delay: 35, reverb: 86, shimmer: 24 }
+            },
+            {
+                id: 'susurro-profundo', name: 'Susurro Grave', category: 'Ministración',
+                desc: 'Atmósfera íntima y oscura de baja tensión.',
+                layerA: { engine: 'subdrone', voices: ['root', 'sub'], pan: 0 },
+                layerB: { engine: 'vocal', voices: ['root', 'fifth'], pan: 0 },
+                layerMix: 45, cutoff: 26, hpf: 45, lfo: 22, drift: 40,
+                attack: 3.0, release: 4.8,
+                eq: { low: 2, mid: -3, high: -4 },
+                fx: { chorus: 40, delay: 25, reverb: 80, shimmer: 12 }
+            },
+            {
+                id: 'refugio-oscuro', name: 'Refugio Oscuro', category: 'Ministración',
+                desc: 'Cuerdas filtradas y cola larga para momentos quietos.',
+                layerA: { engine: 'strings', voices: ['root', 'sub'], pan: -0.15 },
+                layerB: { engine: 'analog', voices: ['root', 'fifth'], pan: 0.15 },
+                layerMix: 48, cutoff: 34, hpf: 55, lfo: 25, drift: 35,
+                attack: 2.8, release: 4.5,
+                eq: { low: 2, mid: -2, high: -2 },
+                fx: { chorus: 45, delay: 30, reverb: 82, shimmer: 18 }
+            },
+            {
+                id: 'voz-quietud', name: 'Voz de Quietud', category: 'Ministración',
+                desc: 'Formantes suaves y aire contenido para reflexión.',
+                layerA: { engine: 'vocal', voices: ['root', 'sub'], pan: -0.2 },
+                layerB: { engine: 'vocal', voices: ['fifth', 'oct'], pan: 0.2 },
+                layerMix: 42, cutoff: 30, hpf: 70, lfo: 26, drift: 38,
+                attack: 3.1, release: 4.9,
+                eq: { low: 1, mid: -2, high: -3 },
+                fx: { chorus: 46, delay: 28, reverb: 85, shimmer: 16 }
+            },
+            {
+                id: 'niebla-sagrada', name: 'Niebla Sagrada', category: 'Ministración',
+                desc: 'Textura etérea de evolución muy lenta.',
+                layerA: { engine: 'tape', voices: ['root', 'sub'], pan: -0.2 },
+                layerB: { engine: 'glass', voices: ['fifth', 'oct'], pan: 0.2 },
+                layerMix: 36, cutoff: 35, hpf: 60, lfo: 34, drift: 55,
+                attack: 3.4, release: 5.2,
+                eq: { low: 1, mid: -3, high: 0 },
+                fx: { chorus: 55, delay: 42, reverb: 90, shimmer: 38 }
+            },
+
+            // --- TEXTURAS (5) ---
+            {
+                id: 'cinta-vieja', name: 'Cinta Vieja', category: 'Texturas',
+                desc: 'Deriva analógica y calor de cinta magnética.',
+                layerA: { engine: 'tape', voices: ['root', 'fifth'], pan: -0.3 },
+                layerB: { engine: 'analog', voices: ['root', 'ninth'], pan: 0.3 },
+                layerMix: 55, cutoff: 44, hpf: 70, lfo: 48, drift: 75,
+                attack: 2.1, release: 3.8,
+                eq: { low: 0, mid: -1, high: -1 },
+                fx: { chorus: 65, delay: 45, reverb: 76, shimmer: 24 }
+            },
+            {
+                id: 'cristal-lejano', name: 'Cristal Lejano', category: 'Texturas',
+                desc: 'Destellos armónicos con eco espacial.',
+                layerA: { engine: 'glass', voices: ['root', 'fifth', 'oct'], pan: -0.35 },
+                layerB: { engine: 'strings', voices: ['root', 'oct'], pan: 0.35 },
+                layerMix: 48, cutoff: 58, hpf: 85, lfo: 52, drift: 32,
+                attack: 2.3, release: 4.4,
+                eq: { low: -1, mid: -2, high: 4 },
+                fx: { chorus: 62, delay: 60, reverb: 88, shimmer: 72 }
+            },
+            {
+                id: 'hilo-aire', name: 'Hilo de Aire', category: 'Texturas',
+                desc: 'Aire filtrado y coro sutil en registro medio-alto.',
+                layerA: { engine: 'vocal', voices: ['root', 'fifth', 'oct'], pan: -0.25 },
+                layerB: { engine: 'tape', voices: ['oct', 'ninth'], pan: 0.25 },
+                layerMix: 46, cutoff: 52, hpf: 80, lfo: 40, drift: 45,
+                attack: 2.4, release: 4.0,
+                eq: { low: -1, mid: -1, high: 2 },
+                fx: { chorus: 58, delay: 44, reverb: 84, shimmer: 48 }
+            },
+            {
+                id: 'pulso-cinta', name: 'Pulso de Cinta', category: 'Texturas',
+                desc: 'Respiración orgánica de filtro con modulación viva.',
+                layerA: { engine: 'analog', voices: ['root', 'fifth'], pan: -0.25 },
+                layerB: { engine: 'tape', voices: ['root', 'oct'], pan: 0.25 },
+                layerMix: 50, cutoff: 46, hpf: 70, lfo: 68, drift: 52,
+                attack: 1.8, release: 3.5,
+                eq: { low: 0, mid: -2, high: 1 },
+                fx: { chorus: 60, delay: 48, reverb: 78, shimmer: 32 }
+            },
+            {
+                id: 'horizonte-lento', name: 'Horizonte Lento', category: 'Texturas',
+                desc: 'Campo ambiental expansivo para intros y cierres.',
+                layerA: { engine: 'strings', voices: ['root', 'fifth'], pan: -0.3 },
+                layerB: { engine: 'glass', voices: ['oct', 'ninth'], pan: 0.3 },
+                layerMix: 52, cutoff: 50, hpf: 65, lfo: 42, drift: 40,
+                attack: 2.9, release: 4.8,
+                eq: { low: 1, mid: -2, high: 2 },
+                fx: { chorus: 56, delay: 46, reverb: 88, shimmer: 55 }
+            }
+        ];
+
+        const STORAGE_KEY_CUSTOM = 'onzion_custom_presets_v1';
+        const STORAGE_KEY_SLOTS = 'onzion_quick_slots_v1';
+
+        const state = {
+            mode: 'live',
+            useFlats: false,
+            referenceHz: 440,
+            activeNoteId: null,
+            activeVoices: [],
+            customPresets: [],
+            quickSlotIds: ['velo-calido', 'cumbre-shimmer', 'presencia-suave', 'cuerda-luz'],
+            activeSlotIndex: 0,
+            selectedCategory: 'Todos',
+            currentPatch: null,
+            liveParams: {
+                expression: 45,
+                crossfade: 2.5,
+                masterVol: 82
+            },
+            metro: {
+                isPlaying: false,
+                bpm: 72,
+                subdivision: 1,
+                pan: 0,
+                routing: 'stereo',
+                tapTimes: [],
+                timerId: null,
+                stepCount: 0
+            },
+            audioCtx: null,
+            masterCompressor: null,
+            masterGain: null,
+            padsBus: null,
+            padsPanner: null,
+            metroBus: null,
+            metroPanner: null,
+            analyser: null,
+            hpfFilter: null,
+            eqLow: null,
+            eqMid: null,
+            eqHigh: null,
+            chorusInput: null,
+            chorusWet: null,
+            delayLeft: null,
+            delayRight: null,
+            delayFeedbackL: null,
+            delayFeedbackR: null,
+            delayWet: null,
+            convolver: null,
+            reverbWet: null,
+            shimmerBus: null,
+            shimmerWet: null,
+            dryBus: null,
+            wakeLock: null,
+            midiAccess: null,
+            midiConnectedCount: 0
+        };
+
+        function loadStorageData() {
+            try {
+                const savedPresets = localStorage.getItem(STORAGE_KEY_CUSTOM);
+                if (savedPresets) state.customPresets = JSON.parse(savedPresets);
+                const savedSlots = localStorage.getItem(STORAGE_KEY_SLOTS);
+                if (savedSlots) {
+                    const parsed = JSON.parse(savedSlots);
+                    if (Array.isArray(parsed) && parsed.length === 4) {
+                        state.quickSlotIds = parsed;
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function saveCustomPresetsToStorage() {
+            try { localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(state.customPresets)); } catch (e) {}
+        }
+
+        function saveQuickSlotsToStorage() {
+            try { localStorage.setItem(STORAGE_KEY_SLOTS, JSON.stringify(state.quickSlotIds)); } catch (e) {}
+        }
+
+        function getAllPresets() {
+            return [...FACTORY_PRESETS, ...state.customPresets];
+        }
+
+        function getPresetById(id) {
+            return getAllPresets().find(p => p.id === id) || FACTORY_PRESETS[0];
+        }
+
+        function clonePatch(patch) {
+            return JSON.parse(JSON.stringify(patch));
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const banner = document.getElementById('toastBanner');
+            document.getElementById('toastText').textContent = msg;
+            banner.classList.remove('opacity-0', 'translate-y-4');
+            banner.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                banner.classList.add('opacity-0', 'translate-y-4');
+                banner.classList.remove('opacity-100', 'translate-y-0');
+            }, 2200);
+        }
+
+        // Screen Wake Lock
+        async function requestWakeLock() {
+            if ('wakeLock' in navigator && !state.wakeLock) {
+                try {
+                    state.wakeLock = await navigator.wakeLock.request('screen');
+                    document.getElementById('wakeLockDot').className = 'w-1.5 h-1.5 rounded-full bg-sand';
+                    state.wakeLock.addEventListener('release', () => {
+                        state.wakeLock = null;
+                        document.getElementById('wakeLockDot').className = 'w-1.5 h-1.5 rounded-full bg-zincborder';
+                    });
+                } catch (err) {}
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && (state.activeNoteId || state.metro.isPlaying)) {
+                requestWakeLock();
+            }
+        });
+
+        // =====================================================================
+        // WEB AUDIO ENGINE & ROUTING
+        // =====================================================================
+        function initAudioEngine() {
+            if (state.audioCtx) {
+                if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+                return;
+            }
+
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioContext();
+            state.audioCtx = ctx;
+
+            const hpf = ctx.createBiquadFilter();
+            hpf.type = 'highpass';
+            hpf.frequency.setValueAtTime(state.currentPatch.hpf, ctx.currentTime);
+            hpf.Q.setValueAtTime(0.7, ctx.currentTime);
+
+            const eqLow = ctx.createBiquadFilter();
+            eqLow.type = 'lowshelf';
+            eqLow.frequency.setValueAtTime(120, ctx.currentTime);
+            eqLow.gain.setValueAtTime(state.currentPatch.eq.low, ctx.currentTime);
+
+            const eqMid = ctx.createBiquadFilter();
+            eqMid.type = 'peaking';
+            eqMid.frequency.setValueAtTime(650, ctx.currentTime);
+            eqMid.Q.setValueAtTime(1.1, ctx.currentTime);
+            eqMid.gain.setValueAtTime(state.currentPatch.eq.mid, ctx.currentTime);
+
+            const eqHigh = ctx.createBiquadFilter();
+            eqHigh.type = 'highshelf';
+            eqHigh.frequency.setValueAtTime(4500, ctx.currentTime);
+            eqHigh.gain.setValueAtTime(state.currentPatch.eq.high, ctx.currentTime);
+
+            hpf.connect(eqLow);
+            eqLow.connect(eqMid);
+            eqMid.connect(eqHigh);
+
+            const dryBus = ctx.createGain();
+            const chorusInput = ctx.createGain();
+            const chorusWet = ctx.createGain();
+
+            const cDelayL = ctx.createDelay(0.1);
+            const cDelayR = ctx.createDelay(0.1);
+            cDelayL.delayTime.setValueAtTime(0.017, ctx.currentTime);
+            cDelayR.delayTime.setValueAtTime(0.023, ctx.currentTime);
+            const cLfoL = ctx.createOscillator();
+            const cLfoR = ctx.createOscillator();
+            const cDepthL = ctx.createGain();
+            const cDepthR = ctx.createGain();
+            cLfoL.frequency.setValueAtTime(0.34, ctx.currentTime);
+            cLfoR.frequency.setValueAtTime(0.43, ctx.currentTime);
+            cDepthL.gain.setValueAtTime(0.004, ctx.currentTime);
+            cDepthR.gain.setValueAtTime(0.004, ctx.currentTime);
+            cLfoL.connect(cDepthL); cLfoR.connect(cDepthR);
+            cDepthL.connect(cDelayL.delayTime); cDepthR.connect(cDelayR.delayTime);
+            cLfoL.start(); cLfoR.start();
+
+            const cMerger = ctx.createChannelMerger(2);
+            chorusInput.connect(cDelayL);
+            chorusInput.connect(cDelayR);
+            cDelayL.connect(cMerger, 0, 0);
+            cDelayR.connect(cMerger, 0, 1);
+            cMerger.connect(chorusWet);
+
+            const delayLeft = ctx.createDelay(2.5);
+            const delayRight = ctx.createDelay(2.5);
+            const delayFeedbackL = ctx.createGain();
+            const delayFeedbackR = ctx.createGain();
+            delayFeedbackL.gain.setValueAtTime(0.38, ctx.currentTime);
+            delayFeedbackR.gain.setValueAtTime(0.38, ctx.currentTime);
+
+            const tapeFilterL = ctx.createBiquadFilter();
+            const tapeFilterR = ctx.createBiquadFilter();
+            tapeFilterL.type = 'lowpass'; tapeFilterR.type = 'lowpass';
+            tapeFilterL.frequency.setValueAtTime(1150, ctx.currentTime);
+            tapeFilterR.frequency.setValueAtTime(1020, ctx.currentTime);
+
+            const dMerger = ctx.createChannelMerger(2);
+            const delayWet = ctx.createGain();
+
+            delayLeft.connect(tapeFilterL);
+            tapeFilterL.connect(delayFeedbackL);
+            delayFeedbackL.connect(delayRight);
+
+            delayRight.connect(tapeFilterR);
+            tapeFilterR.connect(delayFeedbackR);
+            delayFeedbackR.connect(delayLeft);
+
+            tapeFilterL.connect(dMerger, 0, 0);
+            tapeFilterR.connect(dMerger, 0, 1);
+            dMerger.connect(delayWet);
+
+            const convolver = ctx.createConvolver();
+            convolver.buffer = createCloudImpulse(ctx, 5.4, 2.3);
+            const revFilter = ctx.createBiquadFilter();
+            revFilter.type = 'lowpass';
+            revFilter.frequency.setValueAtTime(2600, ctx.currentTime);
+            const reverbWet = ctx.createGain();
+
+            convolver.connect(revFilter);
+            revFilter.connect(reverbWet);
+
+            const shimmerBus = ctx.createGain();
+            const shimmerWet = ctx.createGain();
+            shimmerBus.connect(shimmerWet);
+            shimmerWet.connect(convolver);
+
+            eqHigh.connect(dryBus);
+            eqHigh.connect(chorusInput);
+            eqHigh.connect(delayLeft);
+            eqHigh.connect(convolver);
+
+            const padsBus = ctx.createGain();
+            dryBus.connect(padsBus);
+            chorusWet.connect(padsBus);
+            delayWet.connect(padsBus);
+            reverbWet.connect(padsBus);
+
+            const padsPanner = ctx.createStereoPanner();
+            padsBus.connect(padsPanner);
+
+            const metroBus = ctx.createGain();
+            metroBus.gain.setValueAtTime(0.85, ctx.currentTime);
+            const metroPanner = ctx.createStereoPanner();
+            metroBus.connect(metroPanner);
+
+            const compressor = ctx.createDynamicsCompressor();
+            compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+            compressor.knee.setValueAtTime(24, ctx.currentTime);
+            compressor.ratio.setValueAtTime(3.5, ctx.currentTime);
+            compressor.attack.setValueAtTime(0.05, ctx.currentTime);
+            compressor.release.setValueAtTime(0.3, ctx.currentTime);
+
+            const masterGain = ctx.createGain();
+            masterGain.gain.setValueAtTime(state.liveParams.masterVol / 100, ctx.currentTime);
+
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.88;
+
+            padsPanner.connect(compressor);
+            metroPanner.connect(compressor);
+            compressor.connect(masterGain);
+            masterGain.connect(analyser);
+            analyser.connect(ctx.destination);
+
+            state.hpfFilter = hpf;
+            state.eqLow = eqLow;
+            state.eqMid = eqMid;
+            state.eqHigh = eqHigh;
+            state.dryBus = dryBus;
+            state.chorusInput = chorusInput;
+            state.chorusWet = chorusWet;
+            state.delayLeft = delayLeft;
+            state.delayRight = delayRight;
+            state.delayFeedbackL = delayFeedbackL;
+            state.delayFeedbackR = delayFeedbackR;
+            state.delayWet = delayWet;
+            state.convolver = convolver;
+            state.reverbWet = reverbWet;
+            state.shimmerBus = shimmerBus;
+            state.shimmerWet = shimmerWet;
+            state.padsBus = padsBus;
+            state.padsPanner = padsPanner;
+            state.metroBus = metroBus;
+            state.metroPanner = metroPanner;
+            state.masterCompressor = compressor;
+            state.masterGain = masterGain;
+            state.analyser = analyser;
+
+            syncDelayToBpm();
+            applyAllLiveAudioParams();
+            applyRoutingAndPan();
+        }
+
+        function createCloudImpulse(ctx, duration, decay) {
+            const sampleRate = ctx.sampleRate;
+            const length = Math.floor(sampleRate * duration);
+            const impulse = ctx.createBuffer(2, length, sampleRate);
+            const left = impulse.getChannelData(0);
+            const right = impulse.getChannelData(1);
+
+            let lastL = 0, lastR = 0;
+            const damp = 0.28;
+
+            for (let i = 0; i < length; i++) {
+                const swellIn = Math.min(1, Math.pow(i / (sampleRate * 0.2), 1.6));
+                const env = Math.pow(1 - i / length, decay) * swellIn;
+                const wL = (Math.random() * 2 - 1) * env;
+                const wR = (Math.random() * 2 - 1) * env;
+                lastL += damp * (wL - lastL);
+                lastR += damp * (wR - lastR);
+                left[i] = lastL * 1.45;
+                right[i] = lastR * 1.45;
+            }
+            return impulse;
+        }
+
+        function createNoiseBuffer(ctx) {
+            const bufferSize = ctx.sampleRate * 3;
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const output = buffer.getChannelData(0);
+            let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                b0 = 0.99886 * b0 + white * 0.0555179;
+                b1 = 0.99332 * b1 + white * 0.0750759;
+                b2 = 0.96900 * b2 + white * 0.1538520;
+                b3 = 0.86650 * b3 + white * 0.3104856;
+                b4 = 0.55000 * b4 + white * 0.5329522;
+                b5 = -0.7616 * b5 - white * 0.0168980;
+                output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+                b6 = white * 0.115926;
+            }
+            return buffer;
+        }
+
+        function getNoteFrequency(noteObj) {
+            const c3Ref = 130.81278 * (state.referenceHz / 440);
+            return c3Ref * Math.pow(2, noteObj.semitone / 12);
+        }
+
+        function syncDelayToBpm() {
+            if (!state.audioCtx || !state.delayLeft) return;
+            const beatSec = 60 / state.metro.bpm;
+            const dottedEighth = Math.min(1.8, beatSec * 0.75);
+            const quarter = Math.min(2.0, beatSec);
+            const now = state.audioCtx.currentTime;
+            state.delayLeft.delayTime.setTargetAtTime(dottedEighth, now, 0.05);
+            state.delayRight.delayTime.setTargetAtTime(quarter, now, 0.05);
+        }
+
+        function applyRoutingAndPan() {
+            if (!state.audioCtx) return;
+            const now = state.audioCtx.currentTime;
+            const r = state.metro.routing;
+
+            if (r === 'stereo') {
+                state.padsPanner.pan.setTargetAtTime(0, now, 0.04);
+                state.metroPanner.pan.setTargetAtTime(state.metro.pan, now, 0.04);
+            } else if (r === 'split_r_l') {
+                state.padsPanner.pan.setTargetAtTime(1, now, 0.04);
+                state.metroPanner.pan.setTargetAtTime(-1, now, 0.04);
+            } else if (r === 'split_l_r') {
+                state.padsPanner.pan.setTargetAtTime(-1, now, 0.04);
+                state.metroPanner.pan.setTargetAtTime(1, now, 0.04);
+            }
+        }
+
+        function getEffectiveCutoff() {
+            const baseNorm = state.currentPatch.cutoff / 100;
+            const expNorm = state.liveParams.expression / 100;
+            const combined = Math.min(1, Math.max(0, baseNorm * 0.65 + expNorm * 0.55));
+            return 165 * Math.pow(2600 / 165, combined);
+        }
+
+        function applyAllLiveAudioParams() {
+            if (!state.audioCtx) return;
+            const now = state.audioCtx.currentTime;
+            const p = state.currentPatch;
+            const expNorm = state.liveParams.expression / 100;
+
+            state.hpfFilter.frequency.setTargetAtTime(p.hpf, now, 0.06);
+            state.eqLow.gain.setTargetAtTime(p.eq.low, now, 0.06);
+            state.eqMid.gain.setTargetAtTime(p.eq.mid, now, 0.06);
+            state.eqHigh.gain.setTargetAtTime(p.eq.high, now, 0.06);
+
+            const chorusAmt = (p.fx.chorus / 100) * 0.55;
+            const delayAmt = (p.fx.delay / 100) * 0.45;
+            const revAmt = Math.min(1.15, (p.fx.reverb / 100) * (0.85 + expNorm * 0.3));
+            const shimAmt = Math.min(1.2, (p.fx.shimmer / 100) * (0.5 + expNorm * 0.95));
+
+            state.chorusWet.gain.setTargetAtTime(chorusAmt, now, 0.06);
+            state.delayWet.gain.setTargetAtTime(delayAmt, now, 0.06);
+            state.reverbWet.gain.setTargetAtTime(revAmt, now, 0.06);
+            state.dryBus.gain.setTargetAtTime(Math.max(0.45, 1.0 - revAmt * 0.38), now, 0.06);
+            state.shimmerWet.gain.setTargetAtTime(shimAmt, now, 0.06);
+
+            state.masterGain.gain.setTargetAtTime(state.liveParams.masterVol / 100, now, 0.05);
+
+            const cutoff = getEffectiveCutoff();
+            const mixB = p.layerMix / 100;
+            const mixA = 1 - mixB;
+
+            state.activeVoices.forEach(group => {
+                if (!group.stopping) {
+                    group.filter1.frequency.setTargetAtTime(cutoff * 0.85, now, 0.08);
+                    group.filter2.frequency.setTargetAtTime(cutoff, now, 0.08);
+                    group.layerAGain.gain.setTargetAtTime(mixA * 0.9, now, 0.08);
+                    group.layerBGain.gain.setTargetAtTime(mixB * 0.9, now, 0.08);
+                    group.layerAPan.pan.setTargetAtTime(p.layerA.pan, now, 0.06);
+                    group.layerBPan.pan.setTargetAtTime(p.layerB.pan, now, 0.06);
+                }
+            });
+        }
+
+        const VOICING_MULTIPLIERS = {
+            sub:   { mult: 0.5,    gainScale: 0.72, isShimmer: false },
+            root:  { mult: 1.0,    gainScale: 1.0,  isShimmer: false },
+            fifth: { mult: 1.4983, gainScale: 0.62, isShimmer: false },
+            oct:   { mult: 2.0,    gainScale: 0.55, isShimmer: true  },
+            oct2:  { mult: 4.0,    gainScale: 0.32, isShimmer: true  },
+            ninth: { mult: 2.2449, gainScale: 0.45, isShimmer: true  }
+        };
+
+        function buildSynthesisLayer(ctx, baseFreq, layerCfg, targetBus, shimmerBus, driftNode, now, nodesToCleanup) {
+            const engine = layerCfg.engine;
+            const activeVoicings = layerCfg.voices.length > 0 ? layerCfg.voices : ['root'];
+
+            activeVoicings.forEach(vKey => {
+                const vSpec = VOICING_MULTIPLIERS[vKey] || VOICING_MULTIPLIERS.root;
+                const freq = baseFreq * vSpec.mult;
+                const scale = vSpec.gainScale / Math.sqrt(activeVoicings.length);
+
+                if (engine === 'analog') {
+                    const specs = [
+                        { type: 'sawtooth', detune: -9, pan: -0.45, g: 0.18 * scale },
+                        { type: 'sawtooth', detune: 9,  pan: 0.45,  g: 0.18 * scale },
+                        { type: 'triangle', detune: 0,  pan: 0,     g: 0.26 * scale }
+                    ];
+                    specs.forEach(s => {
+                        const osc = ctx.createOscillator();
+                        const g = ctx.createGain();
+                        const p = ctx.createStereoPanner();
+                        osc.type = s.type;
+                        osc.frequency.setValueAtTime(freq, now);
+                        osc.detune.setValueAtTime(s.detune, now);
+                        driftNode.connect(osc.detune);
+                        g.gain.setValueAtTime(s.g, now);
+                        p.pan.setValueAtTime(s.pan, now);
+                        osc.connect(g); g.connect(p); p.connect(targetBus);
+                        osc.start(now);
+                        nodesToCleanup.push(osc, g, p);
+                    });
+                } else if (engine === 'strings') {
+                    const vibrato = ctx.createOscillator();
+                    const vibGain = ctx.createGain();
+                    vibrato.frequency.setValueAtTime(4.8, now);
+                    vibGain.gain.setValueAtTime(5.5, now);
+                    vibrato.connect(vibGain);
+                    vibrato.start(now);
+                    nodesToCleanup.push(vibrato, vibGain);
+
+                    const specs = [
+                        { type: 'sawtooth', detune: -12, pan: -0.6, g: 0.16 * scale },
+                        { type: 'sawtooth', detune: -4,  pan: -0.2, g: 0.16 * scale },
+                        { type: 'sawtooth', detune: 5,   pan: 0.2,  g: 0.16 * scale },
+                        { type: 'sawtooth', detune: 13,  pan: 0.6,  g: 0.16 * scale }
+                    ];
+                    specs.forEach(s => {
+                        const osc = ctx.createOscillator();
+                        const g = ctx.createGain();
+                        const p = ctx.createStereoPanner();
+                        osc.type = s.type;
+                        osc.frequency.setValueAtTime(freq, now);
+                        osc.detune.setValueAtTime(s.detune, now);
+                        vibGain.connect(osc.detune);
+                        driftNode.connect(osc.detune);
+                        g.gain.setValueAtTime(s.g, now);
+                        p.pan.setValueAtTime(s.pan, now);
+                        osc.connect(g); g.connect(p); p.connect(targetBus);
+                        osc.start(now);
+                        nodesToCleanup.push(osc, g, p);
+                    });
+                } else if (engine === 'vocal') {
+                    const osc1 = ctx.createOscillator();
+                    const osc2 = ctx.createOscillator();
+                    osc1.type = 'sawtooth';
+                    osc2.type = 'triangle';
+                    osc1.frequency.setValueAtTime(freq, now);
+                    osc2.frequency.setValueAtTime(freq, now);
+                    osc1.detune.setValueAtTime(-6, now);
+                    osc2.detune.setValueAtTime(6, now);
+                    driftNode.connect(osc1.detune);
+                    driftNode.connect(osc2.detune);
+
+                    const formant1 = ctx.createBiquadFilter();
+                    const formant2 = ctx.createBiquadFilter();
+                    formant1.type = 'bandpass';
+                    formant2.type = 'bandpass';
+                    formant1.frequency.setValueAtTime(420, now);
+                    formant2.frequency.setValueAtTime(860, now);
+                    formant1.Q.setValueAtTime(3.2, now);
+                    formant2.Q.setValueAtTime(3.8, now);
+
+                    const fGain = ctx.createGain();
+                    fGain.gain.setValueAtTime(0.45 * scale, now);
+
+                    osc1.connect(formant1); osc1.connect(formant2);
+                    osc2.connect(formant1); osc2.connect(formant2);
+                    formant1.connect(fGain); formant2.connect(fGain);
+                    fGain.connect(targetBus);
+
+                    osc1.start(now); osc2.start(now);
+                    nodesToCleanup.push(osc1, osc2, formant1, formant2, fGain);
+                } else if (engine === 'glass') {
+                    const specs = [
+                        { mult: 1.0, detune: -4, type: 'sine',     g: 0.24 * scale },
+                        { mult: 2.0, detune: 5,  type: 'sine',     g: 0.16 * scale },
+                        { mult: 3.0, detune: -3, type: 'triangle', g: 0.08 * scale }
+                    ];
+                    specs.forEach(s => {
+                        const osc = ctx.createOscillator();
+                        const g = ctx.createGain();
+                        osc.type = s.type;
+                        osc.frequency.setValueAtTime(freq * s.mult, now);
+                        osc.detune.setValueAtTime(s.detune, now);
+                        driftNode.connect(osc.detune);
+                        g.gain.setValueAtTime(s.g, now);
+                        osc.connect(g);
+                        g.connect(targetBus);
+                        if (vSpec.isShimmer || s.mult >= 2.0) g.connect(shimmerBus);
+                        osc.start(now);
+                        nodesToCleanup.push(osc, g);
+                    });
+                } else if (engine === 'subdrone') {
+                    const subOsc = ctx.createOscillator();
+                    const warmOsc = ctx.createOscillator();
+                    const subG = ctx.createGain();
+                    const warmG = ctx.createGain();
+
+                    subOsc.type = 'sine';
+                    warmOsc.type = 'triangle';
+                    subOsc.frequency.setValueAtTime(freq * 0.5, now);
+                    warmOsc.frequency.setValueAtTime(freq, now);
+                    subG.gain.setValueAtTime(0.36 * scale, now);
+                    warmG.gain.setValueAtTime(0.18 * scale, now);
+
+                    subOsc.connect(subG); subG.connect(targetBus);
+                    warmOsc.connect(warmG); warmG.connect(targetBus);
+                    subOsc.start(now); warmOsc.start(now);
+                    nodesToCleanup.push(subOsc, warmOsc, subG, warmG);
+                } else if (engine === 'tape') {
+                    const noiseSrc = ctx.createBufferSource();
+                    noiseSrc.buffer = createNoiseBuffer(ctx);
+                    noiseSrc.loop = true;
+
+                    const bp = ctx.createBiquadFilter();
+                    bp.type = 'bandpass';
+                    bp.frequency.setValueAtTime(freq * 2, now);
+                    bp.Q.setValueAtTime(4.5, now);
+
+                    const nGain = ctx.createGain();
+                    nGain.gain.setValueAtTime(0.34 * scale, now);
+
+                    const toneOsc = ctx.createOscillator();
+                    const tGain = ctx.createGain();
+                    toneOsc.type = 'sine';
+                    toneOsc.frequency.setValueAtTime(freq, now);
+                    driftNode.connect(toneOsc.detune);
+                    tGain.gain.setValueAtTime(0.24 * scale, now);
+
+                    noiseSrc.connect(bp); bp.connect(nGain); nGain.connect(targetBus);
+                    toneOsc.connect(tGain); tGain.connect(targetBus);
+
+                    noiseSrc.start(now); toneOsc.start(now);
+                    nodesToCleanup.push(noiseSrc, bp, nGain, toneOsc, tGain);
+                }
+            });
+        }
+
+        // Touch On/Off toggle + Crossfade
+        function triggerOrTogglePad(noteObj) {
+            initAudioEngine();
+            requestWakeLock();
+
+            if (state.activeNoteId === noteObj.id) {
+                stopAllPads();
+                return;
+            }
+
+            const ctx = state.audioCtx;
+            const now = ctx.currentTime;
+            const patch = state.currentPatch;
+            const fadeTime = state.liveParams.crossfade;
+            const attackTime = Math.max(0.25, (patch.attack * 0.5) + (fadeTime * 0.5));
+
+            fadeOutAllActiveVoices(fadeTime);
+
+            const baseFreq = getNoteFrequency(noteObj);
+            const nodesToCleanup = [];
+
+            const voiceGain = ctx.createGain();
+            voiceGain.gain.setValueAtTime(0.00001, now);
+            voiceGain.gain.exponentialRampToValueAtTime(0.05, now + attackTime * 0.35);
+            voiceGain.gain.exponentialRampToValueAtTime(0.85, now + attackTime);
+
+            const cutoff = getEffectiveCutoff();
+            const filter1 = ctx.createBiquadFilter();
+            const filter2 = ctx.createBiquadFilter();
+            filter1.type = 'lowpass';
+            filter2.type = 'lowpass';
+            filter1.frequency.setValueAtTime(cutoff * 0.85, now);
+            filter2.frequency.setValueAtTime(cutoff, now);
+            filter1.Q.setValueAtTime(1.25, now);
+            filter2.Q.setValueAtTime(0.75, now);
+
+            const lfo = ctx.createOscillator();
+            const lfoGain = ctx.createGain();
+            lfo.type = 'sine';
+            lfo.frequency.setValueAtTime(0.08 + (patch.lfo / 100) * 0.22, now);
+            lfoGain.gain.setValueAtTime((patch.lfo / 100) * 190, now);
+            lfo.connect(lfoGain);
+            lfoGain.connect(filter2.frequency);
+            lfo.start(now);
+
+            const driftLfo = ctx.createOscillator();
+            const driftGain = ctx.createGain();
+            driftLfo.type = 'sine';
+            driftLfo.frequency.setValueAtTime(0.24, now);
+            driftGain.gain.setValueAtTime((patch.drift / 100) * 9.5, now);
+            driftLfo.connect(driftGain);
+            driftLfo.start(now);
+
+            nodesToCleanup.push(lfo, lfoGain, driftLfo, driftGain, filter1, filter2, voiceGain);
+
+            const mixB = patch.layerMix / 100;
+            const mixA = 1 - mixB;
+
+            const layerAGain = ctx.createGain();
+            const layerBGain = ctx.createGain();
+            layerAGain.gain.setValueAtTime(mixA * 0.9, now);
+            layerBGain.gain.setValueAtTime(mixB * 0.9, now);
+
+            const layerAPan = ctx.createStereoPanner();
+            const layerBPan = ctx.createStereoPanner();
+            layerAPan.pan.setValueAtTime(patch.layerA.pan, now);
+            layerBPan.pan.setValueAtTime(patch.layerB.pan, now);
+
+            layerAGain.connect(layerAPan);
+            layerAPan.connect(filter1);
+
+            layerBGain.connect(layerBPan);
+            layerBPan.connect(filter1);
+
+            nodesToCleanup.push(layerAGain, layerBGain, layerAPan, layerBPan);
+
+            buildSynthesisLayer(ctx, baseFreq, patch.layerA, layerAGain, state.shimmerBus, driftGain, now, nodesToCleanup);
+            buildSynthesisLayer(ctx, baseFreq, patch.layerB, layerBGain, state.shimmerBus, driftGain, now, nodesToCleanup);
+
+            filter1.connect(filter2);
+            filter2.connect(voiceGain);
+            voiceGain.connect(state.hpfFilter);
+
+            state.activeVoices.push({
+                noteId: noteObj.id,
+                voiceGain,
+                filter1,
+                filter2,
+                layerAGain,
+                layerBGain,
+                layerAPan,
+                layerBPan,
+                nodesToCleanup,
+                stopping: false
+            });
+
+            state.activeNoteId = noteObj.id;
+            updateUIState(noteObj, attackTime);
+        }
+
+        function fadeOutAllActiveVoices(customFadeTime) {
+            if (!state.audioCtx || state.activeVoices.length === 0) return;
+            const ctx = state.audioCtx;
+            const now = ctx.currentTime;
+            const releaseTime = Math.max(1.0, (customFadeTime || state.liveParams.crossfade) * 0.65 + (state.currentPatch.release * 0.45));
+
+            state.activeVoices.forEach(group => {
+                if (group.stopping) return;
+                group.stopping = true;
+
+                try {
+                    const curGain = Math.max(0.00001, group.voiceGain.gain.value);
+                    group.voiceGain.gain.cancelScheduledValues(now);
+                    group.voiceGain.gain.setValueAtTime(curGain, now);
+                    group.voiceGain.gain.exponentialRampToValueAtTime(0.00001, now + releaseTime);
+
+                    group.filter2.frequency.cancelScheduledValues(now);
+                    group.filter2.frequency.setTargetAtTime(160, now, releaseTime * 0.35);
+
+                    setTimeout(() => {
+                        group.nodesToCleanup.forEach(node => {
+                            try {
+                                if (typeof node.stop === 'function') node.stop();
+                                node.disconnect();
+                            } catch (e) {}
+                        });
+                        state.activeVoices = state.activeVoices.filter(v => v !== group);
+                    }, (releaseTime + 0.35) * 1000);
+                } catch (e) {}
+            });
+        }
+
+        function stopAllPads() {
+            if (!state.activeNoteId) return;
+            fadeOutAllActiveVoices(state.liveParams.crossfade);
+            state.activeNoteId = null;
+            updateUIState(null, 0);
+        }
+
+        // Metronome & Tap Tempo
+        function triggerMetronomeTick() {
+            const led = document.getElementById('beatLed');
+            const isDownbeat = (state.metro.stepCount % 4) === 0;
+
+            led.className = isDownbeat
+                ? 'w-2.5 h-2.5 rounded-full bg-sand shadow-[0_0_10px_#C8B89D] scale-125 transition-all duration-75'
+                : 'w-2.5 h-2.5 rounded-full bg-alabaster/80 transition-all duration-75';
+
+            setTimeout(() => {
+                led.className = 'w-2.5 h-2.5 rounded-full bg-zincborder transition-all duration-150';
+            }, 90);
+
+            if (state.audioCtx && state.metroBus) {
+                const ctx = state.audioCtx;
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(isDownbeat ? 1180 : 880, now);
+                osc.frequency.exponentialRampToValueAtTime(isDownbeat ? 520 : 410, now + 0.035);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(isDownbeat ? 0.35 : 0.22, now + 0.004);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+
+                osc.connect(gain);
+                gain.connect(state.metroBus);
+
+                osc.start(now);
+                osc.stop(now + 0.05);
+                osc.onended = () => {
+                    try { osc.disconnect(); gain.disconnect(); } catch (e) {}
+                };
+            }
+
+            state.metro.stepCount++;
+        }
+
+        function startMetronome() {
+            initAudioEngine();
+            requestWakeLock();
+            stopMetronomeTimerOnly();
+            state.metro.isPlaying = true;
+            state.metro.stepCount = 0;
+
+            const intervalMs = (60 / state.metro.bpm / state.metro.subdivision) * 1000;
+            triggerMetronomeTick();
+            state.metro.timerId = setInterval(triggerMetronomeTick, intervalMs);
+
+            document.getElementById('metroPlayIcon').textContent = '■';
+            document.getElementById('metroPlayLabel').textContent = 'Parar';
+            document.getElementById('metroToggleBtn').classList.add('border-sand', 'text-sand');
+        }
+
+        function stopMetronomeTimerOnly() {
+            if (state.metro.timerId) {
+                clearInterval(state.metro.timerId);
+                state.metro.timerId = null;
+            }
+        }
+
+        function stopMetronome() {
+            stopMetronomeTimerOnly();
+            state.metro.isPlaying = false;
+            document.getElementById('metroPlayIcon').textContent = '▶';
+            document.getElementById('metroPlayLabel').textContent = 'Clic';
+            document.getElementById('metroToggleBtn').classList.remove('border-sand', 'text-sand');
+        }
+
+        function setBpm(newBpm) {
+            state.metro.bpm = Math.min(220, Math.max(40, Math.round(newBpm)));
+            document.getElementById('bpmDisplay').textContent = state.metro.bpm;
+            syncDelayToBpm();
+            if (state.metro.isPlaying) startMetronome();
+        }
+
+        function handleTapTempo() {
+            initAudioEngine();
+            const now = performance.now();
+            const taps = state.metro.tapTimes;
+            if (taps.length > 0 && (now - taps[taps.length - 1]) > 2200) {
+                state.metro.tapTimes = [];
+            }
+            state.metro.tapTimes.push(now);
+            if (state.metro.tapTimes.length > 4) state.metro.tapTimes.shift();
+            if (state.metro.tapTimes.length >= 2) {
+                let sumDiff = 0;
+                for (let i = 1; i < state.metro.tapTimes.length; i++) {
+                    sumDiff += state.metro.tapTimes[i] - state.metro.tapTimes[i - 1];
+                }
+                setBpm(60000 / (sumDiff / (state.metro.tapTimes.length - 1)));
+            }
+            const led = document.getElementById('beatLed');
+            led.className = 'w-2.5 h-2.5 rounded-full bg-sand scale-125';
+            setTimeout(() => { led.className = 'w-2.5 h-2.5 rounded-full bg-zincborder'; }, 100);
+        }
+
+        function formatPanText(val) {
+            const num = parseFloat(val);
+            if (Math.abs(num) < 0.08) return 'Centro';
+            if (num <= -0.85) return 'Izq';
+            if (num < 0) return 'Izq';
+            if (num >= 0.85) return 'Der';
+            return 'Der';
+        }
+
+        function loadPatchIntoEngine(preset, retriggerIfPlaying = true) {
+            state.currentPatch = clonePatch(preset);
+            document.getElementById('activePatchName').textContent = preset.name;
+            document.getElementById('activePatchMeta').textContent = `${preset.category} · Touch On/Off`;
+
+            syncEngineControlsUI();
+            applyAllLiveAudioParams();
+
+            if (retriggerIfPlaying && state.activeNoteId) {
+                const currentNote = NOTES.find(n => n.id === state.activeNoteId);
+                state.activeNoteId = null;
+                triggerOrTogglePad(currentNote);
+            }
+        }
+
+        function syncEngineControlsUI() {
+            const p = state.currentPatch;
+            if (!p) return;
+
+            document.getElementById('layerAEngine').value = p.layerA.engine;
+            document.querySelectorAll('.voice-btn-a').forEach(btn => {
+                const active = p.layerA.voices.includes(btn.dataset.voice);
+                btn.classList.toggle('chip-active', active);
+                btn.classList.toggle('text-stone', !active);
+            });
+            document.getElementById('panASlider').value = p.layerA.pan;
+            document.getElementById('panALabel').textContent = formatPanText(p.layerA.pan);
+
+            document.getElementById('layerBEngine').value = p.layerB.engine;
+            document.querySelectorAll('.voice-btn-b').forEach(btn => {
+                const active = p.layerB.voices.includes(btn.dataset.voice);
+                btn.classList.toggle('chip-active', active);
+                btn.classList.toggle('text-stone', !active);
+            });
+            document.getElementById('panBSlider').value = p.layerB.pan;
+            document.getElementById('panBLabel').textContent = formatPanText(p.layerB.pan);
+
+            document.getElementById('layerMixSlider').value = p.layerMix;
+            document.getElementById('layerMixLabel').textContent = `${100 - p.layerMix} / ${p.layerMix}`;
+            document.getElementById('attackSlider').value = p.attack;
+            document.getElementById('attackVal').textContent = `${p.attack.toFixed(1)}s`;
+            document.getElementById('releaseSlider').value = p.release;
+            document.getElementById('releaseVal').textContent = `${p.release.toFixed(1)}s`;
+
+            document.getElementById('cutoffSlider').value = p.cutoff;
+            document.getElementById('cutoffVal').textContent = `${p.cutoff}%`;
+            document.getElementById('hpfSlider').value = p.hpf;
+            document.getElementById('hpfVal').textContent = `${p.hpf} Hz`;
+            document.getElementById('lfoSlider').value = p.lfo;
+            document.getElementById('lfoVal').textContent = `${p.lfo}%`;
+            document.getElementById('driftSlider').value = p.drift;
+            document.getElementById('driftVal').textContent = `${p.drift}%`;
+
+            document.getElementById('eqLowSlider').value = p.eq.low;
+            document.getElementById('eqLowVal').textContent = `${p.eq.low > 0 ? '+' : ''}${p.eq.low} dB`;
+            document.getElementById('eqMidSlider').value = p.eq.mid;
+            document.getElementById('eqMidVal').textContent = `${p.eq.mid > 0 ? '+' : ''}${p.eq.mid} dB`;
+            document.getElementById('eqHighSlider').value = p.eq.high;
+            document.getElementById('eqHighVal').textContent = `${p.eq.high > 0 ? '+' : ''}${p.eq.high} dB`;
+
+            document.getElementById('chorusSlider').value = p.fx.chorus;
+            document.getElementById('chorusVal').textContent = `${p.fx.chorus}%`;
+            document.getElementById('delaySlider').value = p.fx.delay;
+            document.getElementById('delayVal').textContent = `${p.fx.delay}%`;
+            document.getElementById('reverbSlider').value = p.fx.reverb;
+            document.getElementById('reverbVal').textContent = `${p.fx.reverb}%`;
+            document.getElementById('shimmerSlider').value = p.fx.shimmer;
+            document.getElementById('shimmerVal').textContent = `${p.fx.shimmer}%`;
+        }
+
+        function renderKeyPads(swellAttackTime = 0) {
+            const grid = document.getElementById('padsGrid');
+            grid.innerHTML = '';
+
+            NOTES.forEach(note => {
+                const label = state.useFlats ? note.flat : note.sharp;
+                const isActive = state.activeNoteId === note.id;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `pad-btn group h-20 sm:h-24 rounded-xl border ${
+                    isActive ? 'pad-active' : 'bg-obsidian/80 hover:bg-elevated border-zincborder'
+                } p-3 flex flex-col justify-between items-start text-left`;
+
+                btn.innerHTML = `
+                    <div class="pad-swell-fill" id="swell-${note.id}"></div>
+                    <div class="w-full flex items-center justify-between relative z-10">
+                        <span class="led-bar w-4 h-1 rounded-full ${isActive ? 'bg-sand' : 'bg-zincborder group-hover:bg-stone/50'} transition-all"></span>
+                        <span class="text-[10px] font-mono text-stone/60">${note.keyHint}</span>
+                    </div>
+                    <div class="w-full flex items-baseline justify-between mt-auto relative z-10">
+                        <span class="text-xl sm:text-2xl font-semibold tracking-tight ${isActive ? 'text-alabaster' : 'text-stone group-hover:text-alabaster'} transition-colors">${label}</span>
+                        ${isActive ? '<span class="text-[9px] font-mono uppercase tracking-wider text-sand">On</span>' : ''}
+                    </div>
+                `;
+
+                btn.addEventListener('click', () => triggerOrTogglePad(note));
+                grid.appendChild(btn);
+
+                if (isActive) {
+                    requestAnimationFrame(() => {
+                        const fill = document.getElementById(`swell-${note.id}`);
+                        if (fill) {
+                            fill.style.transitionDuration = `${Math.max(0.4, swellAttackTime)}s`;
+                            fill.style.height = '100%';
+                        }
+                    });
+                }
+            });
+        }
+
+        function renderQuickSlots() {
+            const container = document.getElementById('quickSlotsGrid');
+            container.innerHTML = '';
+
+            state.quickSlotIds.forEach((presetId, idx) => {
+                const preset = getPresetById(presetId);
+                const isSelected = state.activeSlotIndex === idx;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `h-14 rounded-xl border px-3 py-2 flex flex-col justify-between text-left transition ${
+                    isSelected ? 'slot-active' : 'bg-obsidian/70 hover:bg-elevated border-zincborder'
+                }`;
+
+                btn.innerHTML = `
+                    <div class="w-full flex items-center justify-between">
+                        <span class="text-[9px] font-mono uppercase tracking-wider ${isSelected ? 'text-sand' : 'text-stone'}">0${idx + 1}</span>
+                        <span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-sand' : 'bg-transparent'}"></span>
+                    </div>
+                    <span class="text-xs font-medium truncate w-full ${isSelected ? 'text-alabaster' : 'text-stone'}">${preset.name}</span>
+                `;
+
+                btn.addEventListener('click', () => {
+                    state.activeSlotIndex = idx;
+                    renderQuickSlots();
+                    loadPatchIntoEngine(preset, true);
+                });
+
+                container.appendChild(btn);
+            });
+        }
+
+        function updateUIState(activeNote, swellAttackTime) {
+            renderKeyPads(swellAttackTime);
+
+            const badge = document.getElementById('activeKeyBadge');
+            const noteDisp = document.getElementById('currentNoteDisplay');
+            const freqDisp = document.getElementById('currentFreqDisplay');
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            const headerSub = document.getElementById('headerSubtitle');
+
+            if (activeNote) {
+                const label = state.useFlats ? activeNote.flat : activeNote.sharp;
+                const freq = getNoteFrequency(activeNote);
+
+                badge.classList.remove('border-zincborder');
+                badge.classList.add('border-sand', 'bg-elevated');
+
+                noteDisp.textContent = label;
+                noteDisp.classList.remove('text-stone');
+                noteDisp.classList.add('text-sand');
+
+                freqDisp.textContent = `${freq.toFixed(1)} Hz`;
+                freqDisp.classList.replace('text-stone', 'text-alabaster');
+
+                statusDot.className = 'w-1.5 h-1.5 rounded-full bg-sand animate-pulse';
+                statusText.textContent = `On · ${label}`;
+                statusText.className = 'text-[10px] font-mono uppercase tracking-widest text-sand';
+
+                headerSub.textContent = `${label} · ${state.referenceHz} Hz`;
+            } else {
+                badge.classList.add('border-zincborder');
+                badge.classList.remove('border-sand', 'bg-elevated');
+
+                noteDisp.textContent = '--';
+                noteDisp.classList.add('text-stone');
+                noteDisp.classList.remove('text-sand');
+
+                freqDisp.textContent = '--- Hz';
+                freqDisp.classList.replace('text-alabaster', 'text-stone');
+
+                statusDot.className = 'w-1.5 h-1.5 rounded-full bg-stone';
+                statusText.textContent = 'Listo';
+                statusText.className = 'text-[10px] font-mono uppercase tracking-widest text-stone';
+
+                headerSub.textContent = `Listo · ${state.referenceHz} Hz`;
+            }
+        }
+
+        function renderLibraryList() {
+            const list = document.getElementById('libraryList');
+            list.innerHTML = '';
+
+            const all = getAllPresets();
+            const filtered = state.selectedCategory === 'Todos'
+                ? all
+                : all.filter(p => p.category === state.selectedCategory);
+
+            if (filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="col-span-full py-10 text-center text-xs font-mono text-stone">
+                        Sin pads en este grupo.
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(preset => {
+                const isCurrent = state.currentPatch && state.currentPatch.id === preset.id;
+                const isCustom = preset.id.startsWith('custom-');
+
+                const card = document.createElement('div');
+                card.className = `rounded-xl border ${isCurrent ? 'border-sand bg-elevated' : 'border-zincborder bg-obsidian/80'} p-3.5 flex flex-col justify-between gap-3`;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-sand">${preset.category}</span>
+                            <div class="flex items-center gap-1.5">
+                                ${isCustom ? `<button type="button" data-del-id="${preset.id}" class="del-custom-btn text-[10px] font-mono text-stone hover:text-red-400 px-1.5">Borrar</button>` : ''}
+                                <button type="button" data-audition-id="${preset.id}" class="audition-btn px-2.5 py-1 rounded-md bg-surface hover:bg-sand hover:text-obsidian border border-zincborder text-[11px] font-medium text-alabaster transition">
+                                    Usar
+                                </button>
+                            </div>
+                        </div>
+                        <h4 class="text-sm font-semibold text-alabaster mt-1">${preset.name}</h4>
+                        <p class="text-xs text-stone mt-0.5 line-clamp-2">${preset.desc || ''}</p>
+                    </div>
+
+                    <div class="pt-2 border-t border-zincborder/80 flex items-center justify-between gap-1.5">
+                        <span class="text-[10px] font-mono text-stone">Ranura:</span>
+                        <div class="flex items-center gap-1">
+                            ${[0, 1, 2, 3].map(sIdx => {
+                                const assigned = state.quickSlotIds[sIdx] === preset.id;
+                                return `<button type="button" data-preset-id="${preset.id}" data-slot-idx="${sIdx}" class="assign-slot-btn w-7 h-6 rounded text-[10px] font-mono border ${assigned ? 'bg-sand text-obsidian border-sand font-semibold' : 'bg-surface border-zincborder text-stone hover:text-alabaster'}">0${sIdx + 1}</button>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+
+                list.appendChild(card);
+            });
+
+            list.querySelectorAll('.audition-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const p = getPresetById(btn.dataset.auditionId);
+                    loadPatchIntoEngine(p, true);
+                    renderLibraryList();
+                    showToast(p.name);
+                });
+            });
+
+            list.querySelectorAll('.assign-slot-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const pId = btn.dataset.presetId;
+                    const sIdx = parseInt(btn.dataset.slotIdx, 10);
+                    state.quickSlotIds[sIdx] = pId;
+                    state.activeSlotIndex = sIdx;
+                    saveQuickSlotsToStorage();
+                    renderQuickSlots();
+                    loadPatchIntoEngine(getPresetById(pId), true);
+                    renderLibraryList();
+                    showToast(`Ranura 0${sIdx + 1}`);
+                });
+            });
+
+            list.querySelectorAll('.del-custom-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const delId = btn.dataset.delId;
+                    state.customPresets = state.customPresets.filter(cp => cp.id !== delId);
+                    saveCustomPresetsToStorage();
+                    state.quickSlotIds = state.quickSlotIds.map(id => id === delId ? 'velo-calido' : id);
+                    saveQuickSlotsToStorage();
+                    renderQuickSlots();
+                    renderLibraryList();
+                    showToast('Borrado');
+                });
+            });
+        }
+
+        // Mode switcher: Live / Engine
+        function setAppMode(newMode) {
+            state.mode = newMode;
+            const liveBtn = document.getElementById('modeLiveBtn');
+            const engineBtn = document.getElementById('modeEngineBtn');
+            const enginePanel = document.getElementById('engineWorkspace');
+
+            if (newMode === 'live') {
+                liveBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold bg-elevated text-sand border border-sand/40 transition';
+                engineBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-medium text-stone hover:text-alabaster border border-transparent transition';
+                enginePanel.classList.add('hidden');
+                enginePanel.classList.remove('flex');
+            } else {
+                engineBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold bg-elevated text-sand border border-sand/40 transition';
+                liveBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-medium text-stone hover:text-alabaster border border-transparent transition';
+                enginePanel.classList.remove('hidden');
+                enginePanel.classList.add('flex');
+                initWebMIDI();
+            }
+        }
+
+        document.getElementById('modeLiveBtn').addEventListener('click', () => setAppMode('live'));
+        document.getElementById('modeEngineBtn').addEventListener('click', () => setAppMode('engine'));
+
+        document.getElementById('toggleAccidentals').addEventListener('click', () => {
+            state.useFlats = !state.useFlats;
+            document.getElementById('accidentalLabel').textContent = state.useFlats ? '♭' : '♯';
+            const activeNote = NOTES.find(n => n.id === state.activeNoteId) || null;
+            updateUIState(activeNote, 0);
+        });
+
+        document.getElementById('panicFadeBtn').addEventListener('click', stopAllPads);
+
+        document.getElementById('expressionSlider').addEventListener('input', (e) => {
+            state.liveParams.expression = parseInt(e.target.value, 10);
+            document.getElementById('expressionVal').textContent = `${state.liveParams.expression}%`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('crossfadeSlider').addEventListener('input', (e) => {
+            state.liveParams.crossfade = parseFloat(e.target.value);
+            document.getElementById('crossfadeVal').textContent = `${state.liveParams.crossfade.toFixed(1)}s`;
+        });
+
+        document.getElementById('masterSlider').addEventListener('input', (e) => {
+            state.liveParams.masterVol = parseInt(e.target.value, 10);
+            document.getElementById('masterVal').textContent = `${state.liveParams.masterVol}%`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('metroToggleBtn').addEventListener('click', () => {
+            if (state.metro.isPlaying) stopMetronome();
+            else startMetronome();
+        });
+
+        document.getElementById('tapTempoBtn').addEventListener('click', handleTapTempo);
+        document.getElementById('bpmMinusBtn').addEventListener('click', () => setBpm(state.metro.bpm - 1));
+        document.getElementById('bpmPlusBtn').addEventListener('click', () => setBpm(state.metro.bpm + 1));
+
+        document.getElementById('subdivisionSelect').addEventListener('change', (e) => {
+            state.metro.subdivision = parseFloat(e.target.value);
+            if (state.metro.isPlaying) startMetronome();
+        });
+
+        document.getElementById('routingSelect').addEventListener('change', (e) => {
+            state.metro.routing = e.target.value;
+            applyRoutingAndPan();
+            const labels = {
+                stereo: 'Estéreo',
+                split_r_l: 'Pads Der · Clic Izq',
+                split_l_r: 'Pads Izq · Clic Der'
+            };
+            showToast(labels[state.metro.routing]);
+        });
+
+        function setupPanSlider(sliderId, labelId, onChange) {
+            const slider = document.getElementById(sliderId);
+            const label = document.getElementById(labelId);
+
+            const update = (val) => {
+                const num = parseFloat(val);
+                const snapped = Math.abs(num) < 0.07 ? 0 : num;
+                slider.value = snapped;
+                label.textContent = formatPanText(snapped);
+                onChange(snapped);
+            };
+
+            slider.addEventListener('input', (e) => update(e.target.value));
+            slider.addEventListener('dblclick', () => update(0));
+        }
+
+        setupPanSlider('metroPanSlider', 'metroPanLabel', (val) => {
+            state.metro.pan = val;
+            applyRoutingAndPan();
+        });
+
+        setupPanSlider('panASlider', 'panALabel', (val) => {
+            state.currentPatch.layerA.pan = val;
+            applyAllLiveAudioParams();
+        });
+
+        setupPanSlider('panBSlider', 'panBLabel', (val) => {
+            state.currentPatch.layerB.pan = val;
+            applyAllLiveAudioParams();
+        });
+
+        function retriggerCurrentNoteForEngineEdit() {
+            if (state.activeNoteId) {
+                const note = NOTES.find(n => n.id === state.activeNoteId);
+                state.activeNoteId = null;
+                triggerOrTogglePad(note);
+            }
+        }
+
+        document.getElementById('layerAEngine').addEventListener('change', (e) => {
+            state.currentPatch.layerA.engine = e.target.value;
+            retriggerCurrentNoteForEngineEdit();
+        });
+
+        document.getElementById('layerBEngine').addEventListener('change', (e) => {
+            state.currentPatch.layerB.engine = e.target.value;
+            retriggerCurrentNoteForEngineEdit();
+        });
+
+        document.querySelectorAll('.voice-btn-a').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const v = btn.dataset.voice;
+                const list = state.currentPatch.layerA.voices;
+                if (list.includes(v)) {
+                    if (list.length > 1) state.currentPatch.layerA.voices = list.filter(item => item !== v);
+                } else {
+                    list.push(v);
+                }
+                syncEngineControlsUI();
+                retriggerCurrentNoteForEngineEdit();
+            });
+        });
+
+        document.querySelectorAll('.voice-btn-b').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const v = btn.dataset.voice;
+                const list = state.currentPatch.layerB.voices;
+                if (list.includes(v)) {
+                    if (list.length > 1) state.currentPatch.layerB.voices = list.filter(item => item !== v);
+                } else {
+                    list.push(v);
+                }
+                syncEngineControlsUI();
+                retriggerCurrentNoteForEngineEdit();
+            });
+        });
+
+        document.getElementById('layerMixSlider').addEventListener('input', (e) => {
+            const v = parseInt(e.target.value, 10);
+            state.currentPatch.layerMix = v;
+            document.getElementById('layerMixLabel').textContent = `${100 - v} / ${v}`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('attackSlider').addEventListener('input', (e) => {
+            state.currentPatch.attack = parseFloat(e.target.value);
+            document.getElementById('attackVal').textContent = `${state.currentPatch.attack.toFixed(1)}s`;
+        });
+
+        document.getElementById('releaseSlider').addEventListener('input', (e) => {
+            state.currentPatch.release = parseFloat(e.target.value);
+            document.getElementById('releaseVal').textContent = `${state.currentPatch.release.toFixed(1)}s`;
+        });
+
+        document.getElementById('cutoffSlider').addEventListener('input', (e) => {
+            state.currentPatch.cutoff = parseInt(e.target.value, 10);
+            document.getElementById('cutoffVal').textContent = `${state.currentPatch.cutoff}%`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('hpfSlider').addEventListener('input', (e) => {
+            state.currentPatch.hpf = parseInt(e.target.value, 10);
+            document.getElementById('hpfVal').textContent = `${state.currentPatch.hpf} Hz`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('lfoSlider').addEventListener('input', (e) => {
+            state.currentPatch.lfo = parseInt(e.target.value, 10);
+            document.getElementById('lfoVal').textContent = `${state.currentPatch.lfo}%`;
+        });
+
+        document.getElementById('driftSlider').addEventListener('input', (e) => {
+            state.currentPatch.drift = parseInt(e.target.value, 10);
+            document.getElementById('driftVal').textContent = `${state.currentPatch.drift}%`;
+        });
+
+        document.getElementById('eqLowSlider').addEventListener('input', (e) => {
+            const v = parseInt(e.target.value, 10);
+            state.currentPatch.eq.low = v;
+            document.getElementById('eqLowVal').textContent = `${v > 0 ? '+' : ''}${v} dB`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('eqMidSlider').addEventListener('input', (e) => {
+            const v = parseInt(e.target.value, 10);
+            state.currentPatch.eq.mid = v;
+            document.getElementById('eqMidVal').textContent = `${v > 0 ? '+' : ''}${v} dB`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('eqHighSlider').addEventListener('input', (e) => {
+            const v = parseInt(e.target.value, 10);
+            state.currentPatch.eq.high = v;
+            document.getElementById('eqHighVal').textContent = `${v > 0 ? '+' : ''}${v} dB`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('resetEqBtn').addEventListener('click', () => {
+            state.currentPatch.eq = { low: 0, mid: 0, high: 0 };
+            syncEngineControlsUI();
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('chorusSlider').addEventListener('input', (e) => {
+            state.currentPatch.fx.chorus = parseInt(e.target.value, 10);
+            document.getElementById('chorusVal').textContent = `${state.currentPatch.fx.chorus}%`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('delaySlider').addEventListener('input', (e) => {
+            state.currentPatch.fx.delay = parseInt(e.target.value, 10);
+            document.getElementById('delayVal').textContent = `${state.currentPatch.fx.delay}%`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('reverbSlider').addEventListener('input', (e) => {
+            state.currentPatch.fx.reverb = parseInt(e.target.value, 10);
+            document.getElementById('reverbVal').textContent = `${state.currentPatch.fx.reverb}%`;
+            applyAllLiveAudioParams();
+        });
+
+        document.getElementById('shimmerSlider').addEventListener('input', (e) => {
+            state.currentPatch.fx.shimmer = parseInt(e.target.value, 10);
+            document.getElementById('shimmerVal').textContent = `${state.currentPatch.fx.shimmer}%`;
+            applyAllLiveAudioParams();
+        });
+
+        document.querySelectorAll('.tuning-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.referenceHz = parseInt(btn.dataset.tuning, 10);
+                document.querySelectorAll('.tuning-btn').forEach(b => {
+                    const active = parseInt(b.dataset.tuning, 10) === state.referenceHz;
+                    b.className = active
+                        ? 'tuning-btn px-2.5 py-1 rounded-lg text-[11px] font-mono bg-elevated text-sand border border-sand/40'
+                        : 'tuning-btn px-2.5 py-1 rounded-lg text-[11px] font-mono text-stone hover:text-alabaster border border-transparent';
+                });
+                const activeNote = NOTES.find(n => n.id === state.activeNoteId) || null;
+                updateUIState(activeNote, 0);
+                retriggerCurrentNoteForEngineEdit();
+                showToast(`${state.referenceHz} Hz`);
+            });
+        });
+
+        // Library Modal
+        const libraryModal = document.getElementById('libraryModal');
+        document.getElementById('openLibraryBtn').addEventListener('click', () => {
+            renderLibraryList();
+            libraryModal.classList.remove('hidden');
+        });
+        document.getElementById('quickLibShortcut').addEventListener('click', () => {
+            renderLibraryList();
+            libraryModal.classList.remove('hidden');
+        });
+        document.getElementById('closeLibraryBtn').addEventListener('click', () => libraryModal.classList.add('hidden'));
+
+        document.querySelectorAll('.cat-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                state.selectedCategory = tab.dataset.cat;
+                document.querySelectorAll('.cat-tab').forEach(t => {
+                    const active = t.dataset.cat === state.selectedCategory;
+                    t.className = active
+                        ? 'cat-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-elevated text-sand border border-sand/40 shrink-0'
+                        : 'cat-tab px-3 py-1.5 rounded-lg text-xs font-medium text-stone hover:text-alabaster border border-transparent shrink-0';
+                });
+                renderLibraryList();
+            });
+        });
+
+        // Export / Import JSON
+        document.getElementById('exportJsonBtn').addEventListener('click', () => {
+            if (state.customPresets.length === 0) {
+                showToast('Sin pads propios');
+                return;
+            }
+            const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state.customPresets, null, 2));
+            const a = document.createElement('a');
+            a.href = dataStr;
+            a.download = 'onzion-pads.json';
+            a.click();
+            showToast('Exportado');
+        });
+
+        document.getElementById('importJsonInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const imported = JSON.parse(ev.target.result);
+                    if (Array.isArray(imported)) {
+                        imported.forEach(item => {
+                            if (item.name && item.layerA && item.layerB) {
+                                item.id = 'custom-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+                                state.customPresets.push(item);
+                            }
+                        });
+                        saveCustomPresetsToStorage();
+                        renderLibraryList();
+                        showToast('Importado');
+                    }
+                } catch (err) {
+                    showToast('JSON inválido');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+
+        // Save Custom Pad Modal
+        const savePadModal = document.getElementById('savePadModal');
+        document.getElementById('openSaveModalBtn').addEventListener('click', () => {
+            document.getElementById('customPadNameInput').value = '';
+            savePadModal.classList.remove('hidden');
+            document.getElementById('customPadNameInput').focus();
+        });
+        document.getElementById('closeSaveModalBtn').addEventListener('click', () => savePadModal.classList.add('hidden'));
+        document.getElementById('cancelSaveBtn').addEventListener('click', () => savePadModal.classList.add('hidden'));
+
+        document.getElementById('confirmSaveBtn').addEventListener('click', () => {
+            const rawName = document.getElementById('customPadNameInput').value.trim();
+            const name = rawName || `Pad ${state.customPresets.length + 1}`;
+            const category = document.getElementById('customPadCategorySelect').value;
+            const slotAssign = parseInt(document.getElementById('customPadSlotSelect').value, 10);
+
+            const newPreset = clonePatch(state.currentPatch);
+            newPreset.id = 'custom-' + Date.now();
+            newPreset.name = name;
+            newPreset.category = category;
+            newPreset.desc = `${newPreset.layerA.engine} + ${newPreset.layerB.engine}`;
+
+            state.customPresets.push(newPreset);
+            saveCustomPresetsToStorage();
+
+            if (slotAssign >= 0 && slotAssign <= 3) {
+                state.quickSlotIds[slotAssign] = newPreset.id;
+                state.activeSlotIndex = slotAssign;
+                saveQuickSlotsToStorage();
+                renderQuickSlots();
+            }
+
+            loadPatchIntoEngine(newPreset, false);
+            savePadModal.classList.add('hidden');
+            showToast(`Guardado: ${name}`);
+        });
+
+        // App & GitHub Modal
+        const appGitModal = document.getElementById('appGitModal');
+        document.getElementById('openAppGitBtn').addEventListener('click', () => appGitModal.classList.remove('hidden'));
+        document.getElementById('closeAppGitBtn').addEventListener('click', () => appGitModal.classList.add('hidden'));
+
+        document.getElementById('downloadManifestBtn').addEventListener('click', () => {
+            const manifestObj = {
+                name: 'OnZion Pads',
+                short_name: 'OnZion Pads',
+                description: 'Sintetizador ambiental de pads worship para guitarra y uso en vivo.',
+                start_url: './index.html',
+                display: 'standalone',
+                orientation: 'any',
+                background_color: '#111113',
+                theme_color: '#111113',
+                icons: [{ src: './icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }]
+            };
+            const blob = new Blob([JSON.stringify(manifestObj, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'manifest.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('manifest.json descargado');
+        });
+
+        document.getElementById('copySwBtn').addEventListener('click', () => {
+            const swCode = `const CACHE_NAME = 'onzion-pads-v1';
+const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))));
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (e) => {
+  e.respondWith(caches.match(e.request).then((cached) => cached || fetch(e.request)));
+});`;
+            const temp = document.createElement('textarea');
+            temp.value = swCode;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast('sw.js copiado');
+        });
+
+        // Keyboard shortcuts
+        window.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+            if (e.repeat) return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                stopAllPads();
+                return;
+            }
+            const matched = NOTES.find(n => n.keyHint === e.key);
+            if (matched) triggerOrTogglePad(matched);
+        });
+
+        // Web MIDI
+        function initWebMIDI() {
+            if (!navigator.requestMIDIAccess || state.midiAccess) return;
+            navigator.requestMIDIAccess().then((access) => {
+                state.midiAccess = access;
+                updateMidiDevices(access);
+                access.onstatechange = () => updateMidiDevices(access);
+            }).catch(() => {});
+        }
+
+        function updateMidiDevices(access) {
+            let count = 0;
+            access.inputs.forEach(input => {
+                count++;
+                input.onmidimessage = handleMidiMessage;
+            });
+            state.midiConnectedCount = count;
+
+            const badge = document.getElementById('midiStatusBadge');
+            const led = document.getElementById('midiLed');
+            const detailDot = document.getElementById('midiDetailDot');
+            const detailText = document.getElementById('midiDetailText');
+
+            if (count > 0) {
+                badge.classList.remove('hidden');
+                badge.classList.add('flex', 'border-sand/50', 'text-sand');
+                led.className = 'w-1.5 h-1.5 rounded-full bg-sand';
+                detailDot.className = 'w-2 h-2 rounded-full bg-sand';
+                detailText.textContent = `MIDI: ${count} conectado`;
+            } else {
+                led.className = 'w-1.5 h-1.5 rounded-full bg-zincborder';
+                detailDot.className = 'w-2 h-2 rounded-full bg-zincborder';
+                detailText.textContent = 'MIDI: Sin dispositivo';
+            }
+        }
+
+        function handleMidiMessage(msg) {
+            const [status, data1, data2] = msg.data;
+            const command = status & 0xf0;
+
+            if (command === 0x90 && data2 > 0) {
+                const noteObj = NOTES.find(n => n.semitone === (data1 % 12));
+                if (noteObj) triggerOrTogglePad(noteObj);
+            } else if (command === 0xC0 && data1 >= 0 && data1 <= 3) {
+                state.activeSlotIndex = data1;
+                renderQuickSlots();
+                loadPatchIntoEngine(getPresetById(state.quickSlotIds[data1]), true);
+            } else if (command === 0xB0) {
+                if (data1 === 1 || data1 === 11) {
+                    const pct = Math.round((data2 / 127) * 100);
+                    state.liveParams.expression = pct;
+                    document.getElementById('expressionSlider').value = pct;
+                    document.getElementById('expressionVal').textContent = `${pct}%`;
+                    applyAllLiveAudioParams();
+                } else if (data1 === 64 && data2 >= 64) {
+                    stopAllPads();
+                }
+            }
+        }
+
+        // Realtime subtle waveform canvas
+        const canvas = document.getElementById('visualizerCanvas');
+        const canvasCtx = canvas.getContext('2d');
+        let wavePhase = 0;
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function drawVisualizer() {
+            requestAnimationFrame(drawVisualizer);
+            const w = canvas.width;
+            const h = canvas.height;
+            canvasCtx.clearRect(0, 0, w, h);
+
+            let energy = 0;
+            if (state.analyser && state.activeNoteId) {
+                const len = state.analyser.frequencyBinCount;
+                const arr = new Uint8Array(len);
+                state.analyser.getByteTimeDomainData(arr);
+                let sum = 0;
+                for (let i = 0; i < len; i++) {
+                    const v = (arr[i] - 128) / 128;
+                    sum += v * v;
+                }
+                energy = Math.sqrt(sum / len) * 3.2;
+            }
+
+            wavePhase += 0.018 + energy * 0.04;
+
+            canvasCtx.beginPath();
+            canvasCtx.lineWidth = 1.5;
+            canvasCtx.strokeStyle = state.activeNoteId
+                ? 'rgba(200, 184, 157, 0.36)'
+                : 'rgba(142, 142, 147, 0.12)';
+
+            const steps = 80;
+            const stepW = w / steps;
+            let x = 0;
+            for (let i = 0; i <= steps; i++) {
+                const normX = i / steps;
+                const env = Math.sin(normX * Math.PI);
+                const w1 = Math.sin(normX * 7 + wavePhase) * (4 + energy * 34) * env;
+                const w2 = Math.cos(normX * 13 - wavePhase * 0.65) * (2.5 + energy * 16) * env;
+                const y = (h / 2) + w1 + w2;
+                if (i === 0) canvasCtx.moveTo(x, y);
+                else canvasCtx.lineTo(x, y);
+                x += stepW;
+            }
+            canvasCtx.stroke();
+        }
+
+        // Register Service Worker for PWA / Offline use on GitHub Pages
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+
+        window.onload = () => {
+            loadStorageData();
+            const initialPreset = getPresetById(state.quickSlotIds[0]);
+            loadPatchIntoEngine(initialPreset, false);
+            renderQuickSlots();
+            renderKeyPads(0);
+            resizeCanvas();
+            drawVisualizer();
+            initWebMIDI();
+        };
+    </script>
+</body>
+</html>
