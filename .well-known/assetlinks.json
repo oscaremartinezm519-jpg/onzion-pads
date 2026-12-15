@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.oscaremartinezm519_jpg.twa",
+        "sha256_cert_fingerprints": ["1F:F4:30:87:1B:EF:F0:FA:5D:D2:D7:39:83:37:7C:14:FA:11:63:3B:D7:7C:0F:73:5B:56:F6:5E:7C:E2:37:10"]
+      }
+    }]
